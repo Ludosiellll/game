@@ -21,27 +21,9 @@ object RunHow {
 
     fun short(w: RunWorkout): String = line(w).replace(UNIT, "$1\u00A0$2")
 
-    /**
-     * Under the line before the start: what it leaves out — the cool-down, the warm-up where the line has none — the
-     * whole time and the effort meant: «Заминка 8 мин · всего 31 мин · тяжесть 7 из 10». An easy or long run is its
-     * running alone and its title has the minutes: «Тяжесть до 5 из 10».
-     */
-    fun totals(w: RunWorkout): String {
-        // The line says the warm-up of a session of reps; a trial's or run/walk's is said here.
-        val lineHasWarmUp = (w.type == RunType.GOAL_PACE || w.type == RunType.INTERVALS || w.type == RunType.TEMPO) &&
-            w.segments.any { it.kind == SegmentKind.WORK }
-        val warm = w.segments.firstOrNull { it.kind == SegmentKind.WARMUP }?.takeIf { !lineHasWarmUp }
-        val cool = w.segments.lastOrNull { it.kind == SegmentKind.COOLDOWN }
-        val ends = listOfNotNull(
-            warm?.let { "разминка ${RunExplain.timeWords(it.seconds)}" },
-            cool?.let { "заминка ${RunExplain.timeWords(it.seconds)}" },
-        ).joinToString(", ")
-        val whole = if (w.segments.any { it.kind != SegmentKind.RUN }) "всего ${w.totalSeconds / 60} мин" else null
-        // As the debrief reads it after the run: easy, long and run/walk up to their limit, the others at their mark.
-        val effort = RunReview.ratingLimit(w.type)?.let { "тяжесть до $it\u00A0из\u00A010" } ?: "тяжесть ${w.targetRpe}\u00A0из\u00A010"
-        return listOfNotNull(ends.ifEmpty { null }, whole, effort).joinToString(" · ")
-            .replaceFirstChar { it.uppercase() }.replace(UNIT, "$1\u00A0$2")
-    }
+    /** The effort meant, as the debrief reads it after the run: easy, long and run/walk up to their limit, the others at their mark. */
+    fun effort(w: RunWorkout): String =
+        (RunReview.ratingLimit(w.type)?.let { "Тяжесть до $it из 10" } ?: "Тяжесть ${w.targetRpe} из 10").replace(' ', '\u00A0')
 
     private fun line(w: RunWorkout): String {
         val lapM = w.lapMeters

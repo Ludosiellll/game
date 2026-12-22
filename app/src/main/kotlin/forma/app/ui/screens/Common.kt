@@ -45,20 +45,24 @@ import java.time.DayOfWeek
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Scrolling screen body with the status bar inset. */
+/** Scrolling screen body with the status bar inset. [footer] stays in reach under it: the one action of the screen. */
 @Composable
-fun ScrollScreen(gap: Dp = 16.dp, bottomInset: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun ScrollScreen(gap: Dp = 16.dp, bottomInset: Boolean = false, footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     var m = Modifier.fillMaxSize().statusBarsPadding()
     if (bottomInset) m = m.navigationBarsPadding()
     // Edge to edge, the window is not made smaller for the keyboard: the screen ends above it, so a field at the bottom
     // («Рост», «Пульс в покое») and the button under it scroll into the part left visible.
     m = m.imePadding()
-    Column(
-        m.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+    @Composable fun Body(at: Modifier) = Column(
+        at.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         content()
         Spacer(Modifier.height(12.dp))
+    }
+    if (footer == null) Body(m) else Column(m) {
+        Body(Modifier.weight(1f))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 12.dp), content = footer)
     }
 }
 

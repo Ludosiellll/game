@@ -96,7 +96,7 @@ internal fun historyFact(w: forma.app.data.WorkoutEntity, sets: List<SetEntity>,
 
 /** A workout of the list: its day (in place of an icon that only told the gym from a run), what it was and its best. */
 @Composable
-private fun HistoryRow(w: forma.app.data.WorkoutEntity, sets: List<SetEntity>, run: RunEntity?, onClick: () -> Unit) {
+private fun HistoryRow(program: forma.core.plan.Program?, w: forma.app.data.WorkoutEntity, sets: List<SetEntity>, run: RunEntity?, onClick: () -> Unit) {
     val date = LocalDate.ofEpochDay(w.epochDay)
     val fact = remember(w, sets, run) { historyFact(w, sets, run) }
     val record = remember(w) { hasRecord(w) }
@@ -108,9 +108,12 @@ private fun HistoryRow(w: forma.app.data.WorkoutEntity, sets: List<SetEntity>, r
             Text("${date.dayOfMonth}", style = T.number(19.sp, FontWeight.ExtraBold))
             Text(DAY_SHORT[date.dayOfWeek.value - 1].lowercase(), style = T.secondary(13.sp))
         }
+        val lift = w.kind == Kind.LIFT
+        val line = if (lift) forma.app.ui.components.gymLine(program, w.templateId) else forma.app.ui.components.runLine()
+        forma.app.ui.components.LineBadge(if (lift) forma.app.ui.components.lineLetter(w.title) else null, line.fill, line.ink)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(Ru.glue(w.title), style = T.body(16.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f).alignByBaseline())
+                Text(Ru.glue(if (lift) forma.app.ui.components.lineName(w.title) else w.title), style = T.body(16.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f).alignByBaseline())
                 Text("${(w.durationSec ?: 0) / 60}\u00A0мин", style = T.secondary(13.sp), modifier = Modifier.alignByBaseline())
             }
             if (fact != null || record) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -140,6 +143,7 @@ fun HistoryScreen() {
     // The sets and runs of all of them at once: one query each, not one a row.
     val sets by remember { repo.db.sets().observeAllDone().map { l -> l.groupBy { it.workoutId } } }.collectAsState(initial = emptyMap())
     val runs by remember { repo.db.runs().observeAll().map { l -> l.associateBy { it.workoutId } } }.collectAsState(initial = emptyMap())
+    val program by repo.store.program.collectAsState(initial = null)
     val thisYear = forma.app.ui.rememberToday(repo).year
     var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     val list = remember(all, filter) {
@@ -162,7 +166,7 @@ fun HistoryScreen() {
             Section(MONTH_NAME[month.monthValue - 1] + year, gap = 0.dp, side = monthCount(items)) {
                 items.forEachIndexed { i, w ->
                     if (i > 0) Hairline()
-                    HistoryRow(w, sets[w.id].orEmpty(), runs[w.id]) { nav.push(Screen.HistoryItem(w.id)) }
+                    HistoryRow(program, w, sets[w.id].orEmpty(), runs[w.id]) { nav.push(Screen.HistoryItem(w.id)) }
                 }
             }
         }
@@ -200,18 +204,17 @@ fun HistoryItemScreen(workoutId: Long) {
             val plan = remember(workout.planJson) { repo.planOf(workout) }
             // Each exercise once: the sets, what was planned, what it changed (22 December: the list stood here twice).
             val rows = if (sets.isEmpty()) emptyList() else doneRows(sets, plan, lift?.reports.orEmpty())
-            if (rows.isNotEmpty()) Section("Сделано", gap = 0.dp) {
+            val program by repo.store.program.collectAsState(initial = null)
+            val line = forma.app.ui.components.gymLine(program, workout.templateId)
+            if (rows.isNotEmpty()) Column {
                 rows.forEachIndexed { i, row ->
-                    if (i > 0) Hairline()
+                    val on = line.fill.takeIf { i < rows.lastIndex }
                     val first = row.done.firstOrNull()
                     val ex = Catalog.find(first?.exerciseId ?: row.report?.exerciseId ?: "")
                     val planned = plan?.items?.firstOrNull { it.position == first?.position }?.takeIf { it.exerciseId == first?.exerciseId }
-                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(row.name, style = T.body(16.sp, FontWeight.Bold), modifier = Modifier.weight(1f))
-                            if (row.report?.record == true) Text("Рекорд", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.good))
-                        }
-                        row.sets?.let { NumText(it, style = T.number(16.sp, FontWeight.SemiBold)) }
+                    forma.app.ui.components.Stop(row.name, row.sets, line.fill, line.ink, above = line.fill.takeIf { i > 0 }, below = on, ticked = true, minHeight = 40.dp)
+                    StopWords(on) {
+                        if (row.report?.record == true) Text("Рекорд", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.good))
                         reserveLine(row.done.map { it.rir })?.let { Text(it, style = T.secondary(14.sp)) }
                         if (planned != null && ex != null) Text("План: ${Ru.nobreak(Texts.prescription(ex, planned.prescription))}", style = T.secondary(14.sp))
                         row.report?.let { OutcomeLine(Texts.outcome(it.outcome, ex), Texts.tone(it.outcome)) }

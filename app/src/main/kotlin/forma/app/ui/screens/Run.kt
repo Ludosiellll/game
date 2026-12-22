@@ -89,6 +89,7 @@ import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.StatTile
 import forma.app.ui.components.Stepper
 import forma.app.ui.components.TopBar
+import forma.app.ui.components.runLine
 import forma.app.ui.components.NumText
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
@@ -269,8 +270,19 @@ private fun RunSetupBody(workout: RunWorkout, ready: Boolean, where: (@Composabl
     // No Russian voice in the phone: said here, not discovered on the track by the silence.
     var speaks by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(voice) { if (voice) forma.app.run.VoiceCoach.checkRussian(context) { speaks = it } }
-    ScrollScreen(bottomInset = true) {
-        TopBar(if (workout.isOpenEnded) "Свободный бег" else workout.title, onBack = { nav.back() })
+    val line = runLine()
+    ScrollScreen(
+        bottomInset = true,
+        footer = {
+            PrimaryButton("Старт", {
+                if (!ready || targetBad) return@PrimaryButton
+                if (openLift != null && RunSession.tracker == null) askLift = true else go()
+            }, Modifier.fillMaxWidth(), color = line.fill, textColor = line.ink, height = 64.dp)
+        },
+    ) {
+        TopBar(if (workout.isOpenEnded) "Свободный бег" else runName(workout), onBack = { nav.back() }) {
+            if (!workout.isOpenEnded) Text("${workout.totalSeconds / 60}\u00A0мин", style = T.secondary(15.sp))
+        }
         ScreenHint(Hints.RUN, Hints.RUN_TEXT)
         where?.invoke()
         if (voice && speaks == false) {
@@ -279,13 +291,13 @@ private fun RunSetupBody(workout: RunWorkout, ready: Boolean, where: (@Composabl
                 open.firstOrNull { runCatching { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
             }
         }
-        // The run in one line first, and one grey line under it for the rest (the cool-down, the whole time, the effort
-        // meant); the plan's note a tap away. The breakdown by parts is the day screen's (23 November: the plan read twice).
-        if (!workout.isOpenEnded) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                forma.app.ui.RunHow.short(workout).takeIf { it.isNotEmpty() }?.let { Text(it, style = T.body(17.sp, FontWeight.SemiBold)) }
-                Text(forma.app.ui.RunHow.totals(workout), style = T.secondary(14.sp))
-            }
+        // The run as the line it will be, or, of one stretch, its limit in words; the plan's note a tap away.
+        if (!workout.isOpenEnded) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // «28 мин + 6 ускорений»: the minutes are at the top, what they hold besides is not.
+            workout.title.substringAfter(" · ", "").takeIf { '+' in it }?.let { Text(it, style = T.body(17.sp, FontWeight.SemiBold)) }
+            if (workout.segments.size > 1) Stops(runStops(workout), line.fill, F.c.bg, F.c.text)
+            else forma.app.ui.RunHow.short(workout).takeIf { it.isNotEmpty() }?.let { Text(it, style = T.body(17.sp, FontWeight.SemiBold)) }
+            Text(forma.app.ui.RunHow.effort(workout), style = T.secondary(15.sp))
         }
         if (workout.note.isNotEmpty()) {
             forma.app.ui.components.Fold("Как бежать") { Text(workout.note, style = T.body(15.sp)) }
@@ -329,10 +341,6 @@ private fun RunSetupBody(workout: RunWorkout, ready: Boolean, where: (@Composabl
         var autostartHidden by remember { mutableStateOf(autostartDone(context)) }
         if (!batteryFree) BatteryCard()
         else if (xiaomi() && !autostartHidden) AutostartRow { autostartHidden = true; hideAutostart(context) }
-        PrimaryButton("Старт", {
-            if (!ready || targetBad) return@PrimaryButton
-            if (openLift != null && RunSession.tracker == null) askLift = true else go()
-        }, Modifier.fillMaxWidth(), color = F.c.endurance, textColor = F.c.onData, icon = Ic.play, height = 60.dp)
         // Run with a watch and no phone: the numbers go in by hand and the plan moves as after a timed run.
         GhostButton("Внести пробежку без телефона", { if (ready) nav.push(Screen.RunManual(workout)) }, Modifier.fillMaxWidth())
     }
@@ -582,19 +590,17 @@ fun LapsCard(laps: List<Lap>, test: Boolean) {
     }
     FCard(gap = 0.dp) {
         val reps = laps.filter { it.rep != null }.groupBy { it.rep!! }
-        reps.entries.forEachIndexed { i, (rep, ls) ->
-            if (i > 0) Hairline()
-            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (test) "Забег" else "Отрезок $rep", style = T.body(15.sp, FontWeight.SemiBold))
-                    if (ls.size > 1) LapLine(ls)
-                    else ls.first().takeIf { it.verdict != null }?.let { Text(lapVerdict(it), style = T.secondary(13.sp).copy(color = lapColor(it))) }
-                }
+        val line = runLine()
+        Column(Modifier.padding(vertical = 8.dp)) {
+            reps.entries.forEachIndexed { i, (rep, ls) ->
+                val on = line.fill.takeIf { i < reps.size - 1 }
                 val total = ls.sumOf { it.seconds }
-                NumText(
-                    if (ls.size > 1) Ru.clock(total.roundToInt()) else Ru.lap(total),
-                    style = T.number(18.sp).copy(color = if (ls.size == 1) lapColor(ls.first()) else F.c.text),
+                val one = ls.singleOrNull()?.takeIf { it.verdict != null }
+                forma.app.ui.components.Stop(
+                    if (test) "Забег" else "Отрезок $rep", (one?.let { lapVerdict(it) + "  " } ?: "") + if (ls.size > 1) Ru.clock(total.roundToInt()) else Ru.lap(total),
+                    line.fill, line.ink, above = line.fill.takeIf { i > 0 }, below = on, valueColor = one?.let { lapColor(it) } ?: F.c.text, ticked = true, minHeight = 40.dp,
                 )
+                if (ls.size > 1) StopWords(on) { LapLine(ls) }
             }
         }
         val free = laps.filter { it.rep == null }
@@ -721,7 +727,7 @@ fun RunDoneScreen(workoutId: Long) {
         val s = saved
         if (s == null && tracker != null) {
             val result = tracker.result(nowMs, rpe)
-            FitTitle(titleText("Пробежка закончена"), style = T.screenTitle(), modifier = Modifier.padding(top = 12.dp))
+            Box(Modifier.padding(top = 8.dp)) { DoneHead(null, if (tracker.workout.isOpenEnded) "Свободный бег" else runName(tracker.workout), runLine(), null, "Пробежка закончена") }
             // «Стоп» held by mistake: the same run goes on from where it stopped, until it is saved. Not a session that
             // ended with its plan: it would end again at once. Not while it is being saved (the save clears the run from
             // under the run screen when it ends), nor once it is in history (a save cut off after the run was stored, the

@@ -3,8 +3,10 @@ package forma.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import forma.app.ui.components.Stop
 import forma.app.ui.components.gymLine
 import forma.app.ui.components.lineLetter
 import forma.app.ui.components.lineName
+import forma.app.ui.components.onLine
 import forma.app.ui.components.runLine
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
@@ -63,6 +66,12 @@ fun Stops(rows: List<Pair<String, String?>>, line: Color, hole: Color, text: Col
     }
 }
 
+/** Words under a stop, with its line going on beside them to the next ([line]; null under the last one). */
+@Composable
+fun StopWords(line: Color?, content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxWidth().onLine(line, line).padding(start = 38.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp), content = content,
+)
+
 /** The exercises of a gym session as its stops: «Подтягивания», «3×7 · +15 кг». */
 fun liftStops(items: List<LiftItem>): List<Pair<String, String?>> = items.map {
     it.name to prescriptionShort(it.prescription.sets, it.prescription.reps, it.prescription.weight, it.slot.exerciseId)
@@ -82,19 +91,25 @@ internal fun runStops(w: RunWorkout): List<Pair<String, String?>> = groupSegment
 /** The name of a run without its size, which the minutes and the stops say: «Темп цели · 6 × 1 круг» — «Темп цели». */
 internal fun runName(w: RunWorkout): String = w.title.substringBefore(" · ")
 
-/** A session done: its badge and name, «Сделано» and how long it took. */
+/** The head of a session on the page itself: its badge, its name, [under] it a word on it, the minutes at the right. */
 @Composable
-fun DoneHead(letter: String?, name: String, paint: LinePaint, minutes: Int?, done: String = "Сделано") {
+fun SessionHead(letter: String?, name: String, paint: LinePaint, minutes: Int?, under: (@Composable () -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         LineBadge(letter, paint.fill, paint.ink, 40.dp)
         Column(Modifier.weight(1f)) {
             FitTitle(name, T.title(22.sp), Modifier.semantics { heading() })
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Ic.check, null, tint = F.c.good, modifier = Modifier.size(16.dp))
-                Text(done, style = T.body(15.sp, FontWeight.SemiBold).copy(color = F.c.good))
-            }
+            under?.invoke()
         }
         if (minutes != null) Text("$minutes\u00A0мин", style = T.body(15.sp).copy(color = F.c.text2))
+    }
+}
+
+/** A session done: its badge and name, «Сделано» and how long it took. */
+@Composable
+fun DoneHead(letter: String?, name: String, paint: LinePaint, minutes: Int?, done: String = "Сделано") = SessionHead(letter, name, paint, minutes) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(Ic.check, null, tint = F.c.good, modifier = Modifier.size(16.dp))
+        Text(done, style = T.body(15.sp, FontWeight.SemiBold).copy(color = F.c.good))
     }
 }
 

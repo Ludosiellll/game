@@ -38,6 +38,11 @@ import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
 import forma.app.ui.theme.titleText
+import forma.app.ui.components.Stop
+import forma.app.ui.components.gymLine
+import forma.app.ui.components.lineLetter
+import forma.app.ui.components.lineName
+import androidx.compose.foundation.layout.Box
 import forma.core.model.Catalog
 import forma.core.model.Exercise
 import forma.core.model.LoadKind
@@ -53,10 +58,9 @@ fun LiftDoneScreen(workoutId: Long) {
         workout.summaryJson?.let { runCatching { AppJson.decodeFromString(LiftSummary.serializer(), it) }.getOrNull() }
     } ?: return
     ScrollScreen(bottomInset = true) {
-        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FitTitle(titleText("Тренировка сохранена"), style = T.screenTitle())
-            Text(workout.title, style = T.secondary(15.sp))
-        }
+        val program by repo.store.program.collectAsState(initial = null)
+        val line = gymLine(program, workout.templateId)
+        Box(Modifier.padding(top = 8.dp)) { DoneHead(lineLetter(workout.title), lineName(workout.title), line, null, "Тренировка сохранена") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile("Время", "${summary.minutes}", Ru.plural(summary.minutes, "минута", "минуты", "минут"), F.c.text, Modifier.weight(1f))
             StatTile("Подходы", "${summary.sets}", Ru.plural(summary.sets, "рабочий", "рабочих", "рабочих"), F.c.text, Modifier.weight(1f))
@@ -96,15 +100,12 @@ fun LiftDoneScreen(workoutId: Long) {
             val once = rows.map { r -> r.report?.let { Texts.outcome(it.outcome, Catalog.find(it.exerciseId)) } }
                 .distinct().singleOrNull()?.takeIf { rows.size > 1 }
             if (rows.isNotEmpty()) {
-                Section("Сделано", gap = 0.dp) {
+                Column {
                     rows.forEachIndexed { i, row ->
-                        if (i > 0) Hairline()
-                        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(row.name, style = T.body(16.sp, FontWeight.Bold))
-                            row.sets?.let { NumText(it, style = T.number(16.sp, FontWeight.SemiBold)) }
-                            val r = row.report
-                            if (r != null && once == null) OutcomeLine(Texts.outcome(r.outcome, Catalog.find(r.exerciseId)), Texts.tone(r.outcome))
-                        }
+                        val on = line.fill.takeIf { i < rows.lastIndex }
+                        Stop(row.name, row.sets, line.fill, line.ink, above = line.fill.takeIf { i > 0 }, below = on, ticked = true, minHeight = 40.dp)
+                        val r = row.report
+                        if (r != null && once == null) StopWords(on) { OutcomeLine(Texts.outcome(r.outcome, Catalog.find(r.exerciseId)), Texts.tone(r.outcome)) }
                     }
                 }
                 once?.let { line -> OutcomeLine(line, rows.firstNotNullOfOrNull { it.report }?.let { Texts.tone(it.outcome) } ?: 0) }

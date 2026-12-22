@@ -41,14 +41,12 @@ class RunHowTest {
         assertTrue(Regex("\\d × \\d круга?").containsMatchIn(longerRun.title) && " × " !in longer, "${longerRun.title} / $longer")
     }
 
-    /** Under the line before the start: the cool-down, the whole time in minutes, the effort as «тяжесть N из 10». */
-    @Test fun theSetupSaysTheRestInOneGreyLine() {
+    /** Before the start, under the run's line: the effort meant (the parts and the time stand in the line and the title). */
+    @Test fun theSetupSaysTheEffort() {
         val w = RunPlan.onTrack(RunPlan.goalPace(st, goal, 230), 230)
-        assertEquals("Заминка 8 мин · всего ${w.totalSeconds / 60} мин · тяжесть ${w.targetRpe} из 10", RunHow.totals(w).replace('\u00A0', ' '))
-        // An easy run is its running alone, its minutes in the title: the effort up to the plan's limit.
-        assertEquals("Тяжесть до 5 из 10", RunHow.totals(RunPlan.easy(st)).replace('\u00A0', ' '))
-        // A trial's line has no warm-up: said here.
-        assertTrue(RunHow.totals(RunPlan.goalTest(st, goal, 230)).replace('\u00A0', ' ').startsWith("Разминка "))
+        assertEquals("Тяжесть ${w.targetRpe} из 10", RunHow.effort(w).replace('\u00A0', ' '))
+        // An easy run: up to the plan's limit.
+        assertEquals("Тяжесть до 5 из 10", RunHow.effort(RunPlan.easy(st)).replace('\u00A0', ' '))
     }
 
     @Test fun theTrialSaysEvenFirstThenFaster() {

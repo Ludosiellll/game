@@ -42,6 +42,15 @@ import forma.app.ui.components.FitTitle
 import forma.app.ui.components.Fold
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
+import forma.app.ui.components.LineBadge
+import forma.app.ui.components.NameValue
+import forma.app.ui.components.SectionLabel
+import forma.app.ui.components.gymLine
+import forma.app.ui.components.lineLetter
+import forma.app.ui.components.lineName
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import forma.app.ui.components.ListRow
 import forma.app.ui.components.NumText
 import forma.app.ui.components.Section
@@ -68,15 +77,15 @@ fun PlanScreen() {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val settings by repo.store.settings.collectAsState(initial = forma.app.data.Settings())
     ScrollScreen {
-        FitTitle(titleText("План"), style = T.screenTitle(), modifier = Modifier.padding(top = 8.dp))
-        // Where the gym's cycle stands (sets, reserve, light weeks), in one line; without the gym there is nothing to say.
-        if (p.templates.isNotEmpty()) {
-            val cycle = cycleWords(p, today, lifting.reactiveDeloadStart, lifting.deloadMovedFrom)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(weekLabel(p, today), style = T.body(17.sp, FontWeight.ExtraBold))
-                if (cycle != null) forma.app.ui.components.Segments(cycle.first, p.blockWeeks, Modifier.padding(vertical = 6.dp))
-                cycle?.let { Text(it.second.replaceFirstChar { c -> c.uppercase() }.let { w -> if (w.count { c -> c == '.' } == 1) w.trimEnd('.') else w }, style = T.secondary(15.sp)) }
-            }
+        NameValue(
+            Modifier.padding(top = 4.dp), gap = 12.dp, whole = true,
+            name = { Text("План", Modifier.semantics { heading() }, style = T.title(22.sp)) },
+            value = { Text(weekLabel(p, today), style = T.secondary(15.sp)) },
+        )
+        // What the gym's week is like, when it is not like the others.
+        val cycle = if (p.templates.isEmpty()) null else cycleWords(p, today, lifting.reactiveDeloadStart, lifting.deloadMovedFrom)?.second
+        if (cycle != null && cycle != ORDINARY_WEEK) {
+            Text(cycle.replaceFirstChar { c -> c.uppercase() }.let { w -> if (w.count { c -> c == '.' } == 1) w.trimEnd('.') else w }, style = T.secondary(15.sp))
         }
         PauseNow(settings, today)
         ScreenHint(Hints.PLAN, Hints.PLAN_TEXT)
@@ -104,77 +113,34 @@ fun PlanScreen() {
                 )
             }
         }
-        FCard(gap = 0.dp) {
-            // The days with something to do; the free ones in one line under them (three rows of «Отдых» took a third of the
-            // week). A free day that was trained on, or one of a pause, is a row.
-            val (rest, busy) = (1..7).map { weekMonday.plusDays(it - 1L) }.partition { date ->
-                val item = weekItems.firstOrNull { it.date == date }
-                item?.paused != true && item?.offPlan.isNullOrEmpty() && moved?.to != date.toEpochDay() && p.on(date, settings.daySwaps).isEmpty()
-            }
-            busy.forEachIndexed { i, date ->
-                if (i > 0) Hairline()
-                key(date) { WeekDay(p, date, date.compareTo(today), weekItems.firstOrNull { it.date == date }, date == trialOn, settings.daySwaps, moved) }
-            }
-            if (rest.isNotEmpty()) {
-                if (busy.isNotEmpty()) Hairline()
-                Text(
-                    "Отдых: " + rest.joinToString(", ") { DAY_SHORT[it.dayOfWeek.value - 1] + if (it == today) " (сегодня)" else "" } + ".",
-                    style = T.secondary(15.sp), modifier = Modifier.padding(vertical = 14.dp),
-                )
-            }
-        }
-        // Why the week is laid out so: a tap away (23 November: eleven lines between the week and the gym). Each day's own
-        // reasons are on the day.
-        val why = forma.core.plan.Scheduler.shown(p.week.notes)
-        if (why.isNotEmpty()) {
-            Fold("Почему неделя такая") { why.forEach { Text(it, style = T.secondary(14.sp)) } }
-        }
+        WeekRows(p, weekMonday, today, weekItems, trialOn, settings.daySwaps, moved)
 
         if (p.templates.isNotEmpty()) {
-            // The sessions closed: their names, days and sets; the exercises a tap away (22 December: three lists of twenty
-            // rows stood between the week and everything under them).
-            Section("Тренировки в зале", gap = 0.dp) {
+            // The sessions closed: their badges, names and days; the exercises a tap away (22 December: three lists of
+            // twenty rows stood between the week and everything under them).
+            Column {
+                SectionLabel("Тренировки в зале")
                 // In the order of the week, as they come.
                 p.templates.sortedBy { t -> (1..7).firstOrNull { d -> p.week.on(d).any { it.templateId == t.id } } ?: 8 }.forEachIndexed { i, t ->
                     if (i > 0) Hairline()
                     key(t.id) { TemplateRows(t, p) }
                 }
+                Hairline()
             }
         }
 
-        Section("Настройки плана", gap = 0.dp) {
-            fun days(s: Set<Int>) = s.sorted().joinToString(", ") { d -> DAY_SHORT[d - 1] }.ifEmpty { "нет" }
-            val goal = aimTitle(p.aim) + (p.copiedFrom?.let { ", программа друга ($it)" } ?: "")
-            val shape = profile?.let {
-                val gym = it.gymDays
-                val run = it.runDays
-                (if (gym != null && run != null) "Зал: ${days(gym)}. Бег: ${days(run)}." else "Дни: ${days(it.trainingDays)}.") + " До ${it.sessionMinutes}\u00A0мин."
-            }
-            ListRow("Цель, дни и данные", listOfNotNull("$goal.", shape).joinToString("\n")) { nav.push(Screen.Profile) }
+        Column {
+            PlanRow("Цель, дни и данные") { nav.push(Screen.Profile) }
             if (p.templates.isNotEmpty()) {
-                Hairline()
-                // «Мои упражнения»: what one likes and does not want, per movement — the plan follows.
-                val n = settings.likes.values.sumOf { it.size }
-                val m = settings.dislikes.size
-                ListRow(
-                    "Мои упражнения",
-                    if (n + m == 0) "Отметь любимые и те, что делать не хочешь" else listOfNotNull(
-                        n.takeIf { it > 0 }?.let { "Нравится $it" }, m.takeIf { it > 0 }?.let { if (n > 0) "не хочу $it" else "Не хочу $it" },
-                    ).joinToString(", "),
-                ) { nav.push(Screen.MyExercises) }
                 Hairline()
                 // «Идеальный план»: what could be better in the gym plan and why — taken only by choice. An offer for the
                 // legs is seen here, not only inside (research legs-norm-for-runners+D3, owner 25 Nov).
                 val advice by produceState<forma.core.plan.PlanAdvisor.Advice?>(null, p, lifting, settings) { value = runCatching { repo.planAdvice() }.getOrNull() }
-                val ideas = advice?.changes?.size
-                ListRow(
-                    "Идеальный план",
-                    advice?.nudge ?: when (ideas) {
-                        null -> "Разбор твоего зала"
-                        0 -> "План уже хорошо собран"
-                        else -> "$ideas ${Ru.plural(ideas, "идея", "идеи", "идей")}, как сделать план лучше"
-                    },
-                ) { nav.push(Screen.IdealPlan) }
+                val ideas = advice?.changes?.size ?: 0
+                PlanRow("Идеальный план", if (ideas > 0) "$ideas\u00A0${Ru.plural(ideas, "идея", "идеи", "идей")}" else null, advice?.nudge) { nav.push(Screen.IdealPlan) }
+                Hairline()
+                // What one likes and does not want, per movement — the plan follows.
+                PlanRow("Мои упражнения") { nav.push(Screen.MyExercises) }
             }
             if (settings.pauseOn(today) == null) {
                 Hairline()
@@ -182,96 +148,32 @@ fun PlanScreen() {
             }
             Hairline()
             // The wizard again: split, accents and the rest asked one by one, the program shown before it is saved.
-            ListRow("Собрать программу заново", "По шагам, с просмотром до сохранения") { nav.push(Screen.ProgramWizard) }
+            PlanRow("Собрать программу заново") { nav.push(Screen.ProgramWizard) }
+            // Why the week is laid out so: a tap away (23 November: eleven lines between the week and the gym). Each day's
+            // own reasons are on the day.
+            val why = forma.core.plan.Scheduler.shown(p.week.notes)
+            if (why.isNotEmpty()) Fold("Почему неделя такая") { why.forEach { Text(it, style = T.secondary(15.sp)) } }
         }
     }
 }
 
-/** One day of the week: its sessions and how the run goes, or what was done of them. A tap opens the day in full. */
+/** A way on from the plan: its name, what is there in a word ([value]), a tap opens it. */
 @Composable
-private fun WeekDay(
-    p: forma.core.plan.Program, date: java.time.LocalDate, toToday: Int, item: forma.app.data.DayItem?, trial: Boolean,
-    swaps: List<forma.core.plan.DaySwap>, moved: forma.app.data.MovedRun?,
-) {
-    val isToday = toToday == 0
-    val repo = LocalRepo.current
-    val nav = LocalNav.current
-    // A pause day holds no sessions (as on «Сегодня» and the day's screen): «Пауза», no session, no how-to.
-    val paused = item?.paused == true
-    val sessions = if (paused) emptyList() else p.on(date, swaps)
-    val movedHere = moved?.takeIf { !paused && it.to == date.toEpochDay() }
+private fun PlanRow(title: String, value: String? = null, note: String? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Подробнее о дне") { nav.push(Screen.Day(date.toEpochDay())) }.padding(vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Today in a filled square, as in a calendar.
-        Box(Modifier.width(48.dp)) {
-            val mark = if (isToday) Modifier.offset(x = (-7).dp).clip(RoundedCornerShape(6.dp)).background(F.c.text).padding(horizontal = 7.dp) else Modifier
-            Text(
-                DAY_SHORT[date.dayOfWeek.value - 1], mark,
-                style = T.body(15.sp, FontWeight.ExtraBold).copy(color = if (isToday) F.c.bg else if (sessions.isEmpty() && movedHere == null) F.c.text3 else F.c.text),
+        Column(Modifier.weight(1f)) {
+            NameValue(
+                name = { Text(title, style = T.body(16.sp, FontWeight.SemiBold)) },
+                value = { if (value != null) Text(value, style = T.secondary(15.sp)) },
             )
+            if (note != null) Text(Ru.glue(note), style = T.secondary(14.sp))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (sessions.isEmpty() && paused) Text("Пауза", style = T.body(15.sp).copy(color = F.c.text3))
-            // Trained on a day the plan leaves free (or on a pause).
-            if (sessions.isEmpty()) item?.offPlan.orEmpty().forEach { w ->
-                val lift = w.kind == forma.app.data.Kind.LIFT
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(if (lift) Ic.dumbbell else Ic.run, null, tint = if (lift) F.c.strength else F.c.endurance, modifier = Modifier.padding(top = 2.dp).size(16.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(w.title, style = T.body(15.sp, FontWeight.SemiBold))
-                        Text("Сделано вне плана", style = T.secondary(13.sp).copy(color = F.c.good))
-                    }
-                }
-            }
-            // The hard run brought here from the day before goes first, as on the day's own screen.
-            if (movedHere != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Ic.run, null, tint = F.c.endurance, modifier = Modifier.padding(top = 2.dp).size(16.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Тяжёлый бег", style = T.body(15.sp, FontWeight.SemiBold))
-                    Text("Перенесено с ${dayShort(movedHere.from)}", style = T.secondary(13.sp))
-                }
-            }
-            // The gym and a run in the order the day's own screen gives them.
-            val order by produceState<forma.app.data.DayOrder?>(null, date, sessions, swaps) { value = if (sessions.size > 1) repo.dayOrder(date) else null }
-            (order?.ordered(sessions) ?: sessions).forEach { s ->
-                // Done this week: said so; a run as it was run (the plan has moved on since), a free run in the place of a
-                // planned one as it is.
-                val done = item?.doneFor(s)
-                // Done on another day of the week: caught up later, or ahead (Saturday's «Низ» on Friday).
-                val later = item?.doneLaterFor(s)?.let { "Сделано ${if (it.epochDay < date.toEpochDay()) "заранее, " else ""}${onDayShort(java.time.LocalDate.ofEpochDay(it.epochDay).dayOfWeek)}" }
-                val lift = s.kind == SessionKind.LIFT
-                val free = !lift && done != null && done.templateId == forma.core.run.RunType.FREE.name
-                // Each row on its own date this week: an easy run on a lifting day is shorter.
-                val w by produceState<RunWorkout?>(null, s.kind, date, trial, done?.id, swaps) {
-                    value = when {
-                        lift || free -> null
-                        done != null -> repo.runPlanOf(done.id) ?: repo.runFor(s.kind, date, trial = trial)
-                        else -> repo.runFor(s.kind, date, trial = trial)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(if (lift) Ic.dumbbell else Ic.run, null, tint = if (lift) F.c.strength else F.c.endurance, modifier = Modifier.padding(top = 2.dp).size(16.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(if (free) done!!.title else w?.title ?: sessionTitle(s, p), style = T.body(15.sp, FontWeight.SemiBold))
-                        // How: the lap time or pace to keep, so the week says what to do, not only what.
-                        val state = if (done != null) (if (free) "Сделано вместо плановой" else "Сделано") else later
-                        if (state != null) Text(state, style = T.secondary(13.sp).copy(color = F.c.good))
-                        else if (s.kind == SessionKind.RUN_QUALITY && moved?.from == date.toEpochDay()) Text("Перенесено на ${dayShort(moved.to)}", style = T.secondary(13.sp))
-                        // A day gone by: whether it was done, not the lap to keep.
-                        else if (toToday < 0 && p.createdEpochDay?.let { date.toEpochDay() >= it } != false) Text("Пропущено", style = T.secondary(13.sp))
-                        else w?.let { forma.app.ui.RunHow.short(it) }?.takeIf { it.isNotEmpty() }?.let { Text(it, style = T.secondary(13.sp)) }
-                    }
-                }
-            }
-        }
-        if (sessions.isNotEmpty() || movedHere != null) Icon(Ic.chevron, null, tint = F.c.text3, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+        Icon(Ic.chevron, null, tint = F.c.text2, modifier = Modifier.size(16.dp))
     }
 }
-
-/** «пн», «вт» of an epoch day. */
-private fun dayShort(epochDay: Long) = DAY_SHORT[java.time.LocalDate.ofEpochDay(epochDay).dayOfWeek.value - 1].lowercase()
 
 /** A gym session of the plan: its name, days and size; open, its exercises to change. */
 @Composable
@@ -287,24 +189,15 @@ private fun TemplateRows(t: Template, p: forma.core.plan.Program) {
     var open by androidx.compose.runtime.saveable.rememberSaveable(t.id) { androidx.compose.runtime.mutableStateOf(false) }
     val added = repo.addedTo(t.id, settings)
     Row(
-        Modifier.testTag("session:${t.title}").fillMaxWidth().heightIn(min = 64.dp).clickable(onClickLabel = if (open) "Скрыть упражнения" else "Показать упражнения") { open = !open }.padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.testTag("session:${t.title}").fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = if (open) "Скрыть упражнения" else "Показать упражнения") { open = !open }.padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(t.title, style = T.body(17.sp, FontWeight.ExtraBold), modifier = Modifier.weight(1f))
-                val days = (1..7).filter { d -> p.week.on(d).any { it.templateId == t.id } }.joinToString(", ") { DAY_SHORT[it - 1] }
-                if (days.isNotEmpty()) Text(days, style = T.secondary(14.sp), modifier = Modifier.padding(end = 12.dp))
-            }
-            // By its exercises: «6 упражнений, 16 подходов» told three sessions apart by nothing. Open, they are listed below.
-            if (!open) plan?.let { l ->
-                Text(
-                    l.items.map { it.name }.mapIndexed { i, n -> if (i == 0) n else inSentence(n) }.joinToString(", "),
-                    style = T.secondary(14.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Icon(Ic.chevron, null, tint = F.c.text3, modifier = Modifier.size(16.dp).rotate(if (open) -90f else 90f))
+        val line = gymLine(p, t.id)
+        LineBadge(lineLetter(t.title), line.fill, line.ink)
+        val days = (1..7).filter { d -> p.week.on(d).any { it.templateId == t.id } }.joinToString(", ") { DAY_SHORT[it - 1] }
+        Text(lineName(t.title), style = T.body(16.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f).semantics { contentDescription = t.title })
+        if (days.isNotEmpty()) Text(days, style = T.secondary(15.sp))
+        Icon(Ic.chevron, null, tint = F.c.text2, modifier = Modifier.size(16.dp).rotate(if (open) -90f else 90f))
     }
     if (open) {
         // This week's reserve is said once for the session; a row says only its own, where it is another (a hold has none).
@@ -586,7 +479,7 @@ private fun PauseRow(today: java.time.LocalDate) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var asking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var weeks by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(1) }
-    ListRow("Пауза", "На отъезд или болезнь") { asking = true }
+    PlanRow("Пауза") { asking = true }
     if (!asking) return
     val until = today.plusDays(weeks * 7L - 1)
     androidx.compose.material3.AlertDialog(

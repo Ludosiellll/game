@@ -53,22 +53,6 @@ fun onDayFull(d: DayOfWeek): String = listOf(
 )[d.value - 1]
 
 /**
- * The sets of one exercise as done, short: "3×8 · 80 кг", "8, 8, 7 · 80 кг" (one weight, reps differ), "4 подх. · до
- * 85 кг"; holds in seconds.
- */
-fun doneShort(ex: Exercise?, sets: List<SetEntity>): String {
-    if (sets.isEmpty()) return "—"
-    if (ex?.load == LoadKind.TIMED) return sets.joinToString(", ") { "${it.reps} с" }
-    val weights = sets.map { it.weight }.distinct()
-    val reps = sets.map { it.reps }
-    return when {
-        weights.size == 1 && reps.distinct().size == 1 -> "${sets.size}×${reps.first()} · ${Texts.load(ex, weights.first())}"
-        weights.size == 1 -> "${reps.joinToString(", ")} · ${Texts.load(ex, weights.first())}"
-        else -> "${sets.size} подх. · до ${Texts.load(ex, weights.max()).removePrefix("по ")}"
-    }
-}
-
-/**
  * A finished gym session as it was done: each exercise with its sets (from the session's own plan for the order and
  * names), [max] rows at most, and the session's breakdown one tap away.
  */
@@ -88,7 +72,7 @@ fun DoneLiftDetails(w: WorkoutEntity, max: Int = Int.MAX_VALUE) {
     val program by repo.store.program.collectAsState(initial = null)
     val paint = gymLine(program, w.templateId)
     Column {
-        Stops(rows.take(max).map { (p, x) -> x.second to doneShort(x.first, byPos[p].orEmpty()) }, paint.fill, paint.ink, F.c.text, ticked = true)
+        Stops(rows.take(max).map { (p, x) -> x.second to setsLine(x.first, byPos[p].orEmpty().map { it.weight to it.reps }) }, paint.fill, paint.ink, F.c.text, ticked = true)
         if (rows.size > max) Text(
             "и ещё ${rows.size - max} ${Ru.plural(rows.size - max, "упражнение", "упражнения", "упражнений")}",
             style = T.secondary(14.sp), modifier = Modifier.padding(start = 38.dp, top = 6.dp),
@@ -148,18 +132,6 @@ fun OffPlanCard(w: WorkoutEntity, forDay: LocalDate?) {
             style = T.secondary(15.sp),
         )
         if (lift) DoneLiftDetails(w, max = 3) else DoneRunDetails(w)
-    }
-}
-
-/** A planned session caught up on a later day of the week: "Сделано в ср", with what was done. */
-@Composable
-fun DoneLaterLine(w: WorkoutEntity) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Ic.check, null, tint = F.c.good, modifier = Modifier.size(18.dp))
-        Text(
-            "Сделано ${onDayShort(LocalDate.ofEpochDay(w.epochDay).dayOfWeek)}: ${w.title}",
-            style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.good),
-        )
     }
 }
 

@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -257,10 +257,12 @@ fun Section(title: String, gap: Dp = 12.dp, modifier: Modifier = Modifier, side:
 @Composable
 fun StatTile(label: String, value: String, sub: String?, color: Color, modifier: Modifier = Modifier) {
     if (F.shape.flat) {
-        // Minimal: a figure under a heavy rule, no box.
+        // A figure with no box: under a heavy rule in the minimal looks, bare where the lines carry the page.
         Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Box(Modifier.fillMaxWidth().height(3.dp).background(F.c.text))
-            Spacer(Modifier.height(6.dp))
+            if (F.look.lines == null) {
+                Box(Modifier.fillMaxWidth().height(3.dp).background(F.c.text))
+                Spacer(Modifier.height(6.dp))
+            }
             BasicText(labelText(label), style = T.label(), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = T.label().fontSize, stepSize = 0.5.sp))
             val st = T.number(26.sp).copy(color = color)
             BasicText(numText(value, st), style = st, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 26.sp, stepSize = 1.sp))
@@ -368,12 +370,18 @@ private fun StepButton(icon: ImageVector, label: String, onClick: () -> Unit, pa
 
 /** The way back: a plain arrow on the flat looks (a ring round every arrow is one shape more), a round button on the others. */
 @Composable
-fun BackButton(onBack: () -> Unit) {
-    if (!F.shape.flat) return RoundIcon(Ic.back, "Назад", onBack, size = 42.dp)
+fun BackButton(onBack: () -> Unit) = 
+    // Its sign stands at the page's edge and the title near it; the finger's 44 dp reach further, past both.
+    PlainIcon(Ic.back, "Назад", onBack, if (F.shape.flat) Modifier.width(24.dp).height(44.dp) else Modifier)
+
+/** A sign to press: bare on the flat looks, in a ring on the others. */
+@Composable
+fun PlainIcon(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (!F.shape.flat) return RoundIcon(icon, description, onClick, modifier, size = 42.dp)
     Box(
-        Modifier.offset(x = (-12).dp).size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Назад", onClick = onBack),
+        modifier.requiredSize(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(Ic.back, "Назад", tint = F.c.text, modifier = Modifier.size(24.dp)) }
+    ) { Icon(icon, description, tint = F.c.text, modifier = Modifier.size(24.dp)) }
 }
 
 @Composable

@@ -1444,7 +1444,7 @@ object RunPlan {
         val off = breakDays(state, day) ?: return null
         val weeks = off / 7
         val gap = if (weeks >= 2) Ru.weeks(weeks) else Ru.days(off)
-        return "Перерыв $gap, поэтому сегодня короче."
+        return "Перерыв $gap, поэтому бег короче."
     }
 
     /**
