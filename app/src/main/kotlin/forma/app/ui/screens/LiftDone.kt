@@ -81,7 +81,7 @@ fun LiftDoneScreen(workoutId: Long) {
                         body != null -> "${r.name}: ${Texts.oneRm(ex, r.e1rm ?: 0.0, body)} на 1 раз"
                         else -> r.name
                     }
-                    Text(line, style = T.body(15.sp))
+                    Text(Ru.glue(line), style = T.body(15.sp))
                 }
             }
         }

@@ -739,7 +739,7 @@ fun WorkoutScreen(workoutId: Long) {
                         val closes = n + 1 >= planned
                         val nx = if (closes) nextOpen(plan.items, logged.position, ::count) else null
                         val recordText = record?.let {
-                            "Рекорд. " + if (ex.load == LoadKind.EXTERNAL) "Около ${Texts.oneRm(ex, it)}${Texts.hand(ex)} на 1 раз. " else ""
+                            "Рекорд. " + if (ex.load == LoadKind.EXTERNAL) "Около ${Texts.oneRm(ex, it)}${Texts.hand(ex)} на 1\u00A0раз. " else ""
                         } ?: ""
                         var nextKey: String? = null
                         var nextBefore: Pair<String, Int>? = null

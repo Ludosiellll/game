@@ -218,8 +218,9 @@ class AuditFixProgressUiTest {
             )
         }
         show(repo) { LiftDoneScreen(id) }
-        waitForText("на 1 раз")
-        assertEquals(listOf("Подтягивания: +32 кг на 1 раз"), texts("на 1 раз"))
+        // The number stays on one line with its word.
+        waitForText("на 1\u00A0раз")
+        assertEquals(listOf("Подтягивания: +32\u00A0кг на 1\u00A0раз"), texts("на 1\u00A0раз"))
         assertTrue(texts("112").isEmpty(), texts("112").toString())
     }
 
