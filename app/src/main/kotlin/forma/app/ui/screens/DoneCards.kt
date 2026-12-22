@@ -28,9 +28,11 @@ import forma.app.ui.Screen
 import forma.app.ui.Texts
 import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
-import forma.app.ui.components.Hairline
+import forma.app.ui.components.gymLine
+import forma.app.ui.components.lineLetter
+import forma.app.ui.components.lineName
+import forma.app.ui.components.runLine
 import forma.app.ui.components.NumText
-import forma.app.ui.components.SectionLabel
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
@@ -83,18 +85,14 @@ fun DoneLiftDetails(w: WorkoutEntity, max: Int = Int.MAX_VALUE) {
             val ex = Catalog.find(byPos.getValue(p).first().exerciseId)
             p to (ex to (ex?.name ?: byPos.getValue(p).first().exerciseId))
         }).filter { (p, _) -> byPos[p].orEmpty().isNotEmpty() }
+    val program by repo.store.program.collectAsState(initial = null)
+    val paint = gymLine(program, w.templateId)
     Column {
-        rows.take(max).forEach { (p, x) ->
-            Hairline()
-            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(x.second, style = T.body(15.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1)
-                NumText(doneShort(x.first, byPos[p].orEmpty()), style = T.number(14.sp, FontWeight.Bold))
-            }
-        }
-        if (rows.size > max) {
-            Hairline()
-            Text("+ ещё ${rows.size - max} ${Ru.plural(rows.size - max, "упражнение", "упражнения", "упражнений")}", style = T.secondary(13.sp), modifier = Modifier.padding(top = 10.dp))
-        }
+        Stops(rows.take(max).map { (p, x) -> x.second to doneShort(x.first, byPos[p].orEmpty()) }, paint.fill, paint.ink, F.c.text, ticked = true)
+        if (rows.size > max) Text(
+            "и ещё ${rows.size - max} ${Ru.plural(rows.size - max, "упражнение", "упражнения", "упражнений")}",
+            style = T.secondary(14.sp), modifier = Modifier.padding(start = 38.dp, top = 6.dp),
+        )
     }
     GhostButton("Разбор тренировки", { nav.push(Screen.HistoryItem(w.id)) }, Modifier.fillMaxWidth(), height = 48.dp)
 }
@@ -133,25 +131,22 @@ fun runResult(r: RunEntity, lapM: Int?): String {
 @Composable
 fun OffPlanCard(w: WorkoutEntity, forDay: LocalDate?) {
     val lift = w.kind == Kind.LIFT
+    val program by LocalRepo.current.store.program.collectAsState(initial = null)
     FCard(gap = 10.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (lift) Ic.dumbbell else Ic.run, null, tint = if (lift) F.c.strength else F.c.endurance, modifier = Modifier.size(18.dp))
-            // In place of a missed one, or beyond the plan: the header says which, the line under the title that it is done.
-            SectionLabel(
-                "  " + when {
-                    forDay == null -> "Вне плана"
-                    // Done ahead of its day: that day counts it done.
-                    forDay.toEpochDay() > w.epochDay -> "Заранее, за ${dayShort(forDay.dayOfWeek).lowercase()}"
-                    else -> "Вместо пропущенной ${onDayShort(forDay.dayOfWeek)}"
-                },
-                color = if (lift) F.c.strength else F.c.endurance,
-            )
-        }
-        Text(w.title, style = T.title(22.sp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Ic.check, null, tint = F.c.good, modifier = Modifier.size(18.dp))
-            Text("Сделано", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.good))
-        }
+        DoneHead(
+            if (lift) lineLetter(w.title) else null, if (lift) lineName(w.title) else w.title,
+            if (lift) gymLine(program, w.templateId) else runLine(), null,
+        )
+        // In place of a missed one, or beyond the plan.
+        Text(
+            when {
+                forDay == null -> "Вне плана"
+                // Done ahead of its day: that day counts it done.
+                forDay.toEpochDay() > w.epochDay -> "Заранее, за ${dayShort(forDay.dayOfWeek).lowercase()}"
+                else -> "Вместо пропущенной ${onDayShort(forDay.dayOfWeek)}"
+            },
+            style = T.secondary(15.sp),
+        )
         if (lift) DoneLiftDetails(w, max = 3) else DoneRunDetails(w)
     }
 }

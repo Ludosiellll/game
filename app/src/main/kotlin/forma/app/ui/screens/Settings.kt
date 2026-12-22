@@ -88,7 +88,7 @@ fun SettingsScreen() {
             ) { nav.push(forma.app.ui.Screen.Cloud) }
         }
         ReportCard()
-        Text("Splity, сборка ${BuildConfig.VERSION_CODE}. Шрифты Inter, Manrope, Onest, Rubik, JetBrains Mono и Sofia Sans Extra Condensed по лицензии SIL OFL.", style = T.secondary(13.sp))
+        Text("Splity, сборка ${BuildConfig.VERSION_CODE}. Шрифты Golos Text, Inter, Manrope, Onest, Rubik, JetBrains Mono и Sofia Sans Extra Condensed по лицензии SIL OFL.", style = T.secondary(13.sp))
     }
 }
 

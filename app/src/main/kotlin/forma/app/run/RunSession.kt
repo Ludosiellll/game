@@ -38,13 +38,13 @@ data class RunUi(
     val autoPaused: Boolean = false,
     /** Steps a minute right now, from the step counter. */
     val cadence: Int? = null,
-    /** The last laps pressed, oldest first (at most [RECENT_LAPS]): the bars on the run screen. */
+    /** The last laps pressed, oldest first (at most [RECENT_LAPS]): the times of the reps on the run screen. */
     val recentLaps: List<forma.core.run.Lap> = emptyList(),
     /** Fixes came, and none for a while: the GPS signal is gone ([RunTracker.gpsLost]); [gpsAccuracy] is null then. */
     val gpsLost: Boolean = false,
 )
 
-/** How many of the last laps the run screen draws. */
+/** How many of the last laps the run screen reads. */
 const val RECENT_LAPS = 8
 
 /** A run on disk, enough to carry on after the process was killed. */

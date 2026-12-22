@@ -16,6 +16,7 @@ object Fonts {
     val onest = family(R.font.onest, 300, 400, 500, 600, 700, 800)
     val rubik = family(R.font.rubik, 400, 500, 600, 700)
     val mono = family(R.font.jetbrains_mono, 500, 600, 700, 800)
+    val golos = family(R.font.golos, 400, 500, 600, 700, 800, 900)
     val condensed = family(R.font.sofia_sans_extra_condensed, 500, 600, 700, 800, 900)
 
     /** Inter (static, cut to Latin and Cyrillic): the text of «Минимализм». */

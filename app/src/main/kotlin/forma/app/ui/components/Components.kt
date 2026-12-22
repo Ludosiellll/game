@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
+import forma.app.ui.theme.LinePaint
 import forma.app.ui.theme.T
 import forma.app.ui.theme.labelText
 import forma.app.ui.theme.numText
@@ -276,7 +278,7 @@ fun StatTile(label: String, value: String, sub: String?, color: Color, modifier:
 }
 
 /** Room the − and + buttons and the padding take in a [Stepper]; the rest is the number's. */
-private val StepperChrome = 44.dp * 2 + 8.dp
+private val StepperChrome = 46.dp * 2 + 8.dp
 
 /** Value with − and + buttons around it; big targets for gym fingers. */
 @Composable
@@ -289,14 +291,15 @@ fun Stepper(
     minusLabel: String = "Меньше",
     plusLabel: String = "Больше",
     onLongValue: (() -> Unit)? = null,
+    paint: LinePaint? = null,
 ) {
-    val shape = RoundedCornerShape(F.shape.radiusSmall + 2.dp)
-    var m = modifier.clip(shape).background(F.c.surface2)
-    if (F.shape.border > 0.dp) m = m.border(F.shape.border, F.c.line, shape)
+    val shape = RoundedCornerShape(if (paint != null) F.shape.radiusSmall else F.shape.radiusSmall + 2.dp)
+    var m = modifier.clip(shape).background(paint?.shade ?: F.c.surface2)
+    if (F.shape.border > 0.dp && paint == null) m = m.border(F.shape.border, F.c.line, shape)
     Row(m.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        StepButton(Ic.minus, minusLabel, onMinus)
-        ValueBox(value, unit, Modifier.weight(1f), onLongValue)
-        StepButton(Ic.plus, plusLabel, onPlus)
+        StepButton(Ic.minus, minusLabel, onMinus, paint)
+        ValueBox(value, unit, Modifier.weight(1f), onLongValue, paint)
+        StepButton(Ic.plus, plusLabel, onPlus, paint)
     }
 }
 
@@ -335,28 +338,42 @@ fun StepperGroup(slots: List<StepperSlot>, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ValueBox(value: String, unit: String, modifier: Modifier, onLong: (() -> Unit)?) {
+private fun ValueBox(value: String, unit: String, modifier: Modifier, onLong: (() -> Unit)?, paint: LinePaint?) {
     var m = modifier
     if (onLong != null) m = m.combinedClickable(onClick = onLong, onLongClick = onLong)
     Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
         // "102,5" must fit between the buttons on a narrow phone: shrink instead of clipping.
         BasicText(
-            value, style = T.number(26.sp), maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 26.sp, stepSize = 1.sp),
+            value, style = T.number(28.sp).copy(color = paint?.ink ?: F.c.text), maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 28.sp, stepSize = 1.sp),
         )
         // "повт" on one line, never "пов / т".
-        BasicText(labelText(unit), style = T.label(), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 11.sp, stepSize = 0.5.sp))
+        val label = if (paint != null) T.body(13.sp, FontWeight.SemiBold).copy(color = paint.ink) else T.label()
+        BasicText(
+            if (paint != null) unit else labelText(unit), style = label, maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = if (paint != null) 13.sp else 11.sp, stepSize = 0.5.sp),
+        )
     }
 }
 
 @Composable
-private fun StepButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun StepButton(icon: ImageVector, label: String, onClick: () -> Unit, paint: LinePaint?) {
     val shape = if (F.shape.pill) RoundedCornerShape(12.dp) else RoundedCornerShape(F.shape.radiusSmall)
     Box(
-        Modifier.size(width = 44.dp, height = 48.dp).clip(shape).background(if (F.c.dark) F.c.line else if (F.shape.flat) F.c.surface2 else F.c.surface)
+        Modifier.size(width = 46.dp, height = if (paint != null) 66.dp else 48.dp).clip(shape).background(if (paint != null) Color.Transparent else if (F.c.dark) F.c.line else if (F.shape.flat) F.c.surface2 else F.c.surface)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = F.c.text, modifier = Modifier.size(20.dp)) }
+    ) { Icon(icon, label, tint = paint?.ink ?: F.c.text, modifier = Modifier.size(20.dp)) }
+}
+
+/** The way back: a plain arrow on the flat looks (a ring round every arrow is one shape more), a round button on the others. */
+@Composable
+fun BackButton(onBack: () -> Unit) {
+    if (!F.shape.flat) return RoundIcon(Ic.back, "Назад", onBack, size = 42.dp)
+    Box(
+        Modifier.offset(x = (-12).dp).size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Назад", onClick = onBack),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Ic.back, "Назад", tint = F.c.text, modifier = Modifier.size(24.dp)) }
 }
 
 @Composable
@@ -365,13 +382,13 @@ fun TopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null
         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (onBack != null) RoundIcon(Ic.back, "Назад", onBack, size = 42.dp)
+        if (onBack != null) BackButton(onBack)
         Column(Modifier.weight(1f)) {
             // Two lines: a long title wraps between words instead of losing its end («Лёгкий бег · 28 мин + 6 ускорений»
             // was cut at «+ 6…»); the ellipsis only past the second line.
             Text(
                 if (F.type.mega) title.uppercase() else title,
-                style = if (F.type.mega) T.title(22.sp) else T.body(17.sp, FontWeight.ExtraBold), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = if (F.shape.flat) T.title(22.sp) else T.body(17.sp, FontWeight.ExtraBold), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) Text(subtitle, style = T.secondary(13.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -406,12 +423,13 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
 
 @Composable
 fun Banner(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVector? = Ic.info, onClick: (() -> Unit)? = null) {
-    val shape = RoundedCornerShape(F.shape.radiusSmall + 4.dp)
-    var m = modifier.fillMaxWidth().clip(shape).background(color.copy(alpha = if (F.c.dark) 0.16f else 0.12f))
+    val shape = RoundedCornerShape(if (F.shape.flat) F.shape.radiusSmall else F.shape.radiusSmall + 4.dp)
+    // On the flat looks the sign alone has the colour: a tinted box of tinted words shouted over the session under it.
+    var m = modifier.fillMaxWidth().clip(shape).background(if (F.shape.flat) F.c.surface2 else color.copy(alpha = if (F.c.dark) 0.16f else 0.12f))
     if (onClick != null) m = m.clickable(onClick = onClick)
     Row(m.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
-        Text(text, style = T.body(14.sp, FontWeight.SemiBold).copy(color = if (F.c.dark) color else F.c.text), modifier = Modifier.weight(1f))
+        Text(text, style = T.body(15.sp, FontWeight.SemiBold).copy(color = if (F.c.dark && !F.shape.flat) color else F.c.text), modifier = Modifier.weight(1f))
         if (onClick != null) Icon(Ic.chevron, null, tint = color, modifier = Modifier.size(16.dp))
     }
 }

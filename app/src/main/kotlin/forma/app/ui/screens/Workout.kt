@@ -76,6 +76,7 @@ import forma.app.ui.components.FCard
 import forma.app.ui.components.FitTitle
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
+import forma.app.ui.components.NameValue
 import forma.app.ui.components.NumText
 import forma.app.ui.components.PrimaryButton
 import forma.app.ui.components.Ring
@@ -96,6 +97,24 @@ import forma.core.strength.DoneSet
 import forma.core.strength.Plates
 import forma.core.strength.Progression
 import forma.core.text.Ru
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import forma.app.ui.components.BackButton
+import forma.app.ui.components.LineButton
+import forma.app.ui.components.LineCard
+import forma.app.ui.components.Stop
+import forma.app.ui.components.gymLine
+import forma.app.ui.components.onLine
+import forma.app.ui.components.railAhead
+import forma.app.ui.components.ringAhead
+import forma.app.ui.theme.LinePaint
+import kotlin.math.roundToInt
 import kotlin.math.max
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -105,11 +124,11 @@ private data class Fields(val weight: Double, val reps: Int, val rir: Int?, val 
 
 /**
  * What "Отменить" takes back: the set just logged ([setId]) or the one just deleted ([deleted]), at [position] of the
- * exercise [key]; the fields as they were before it, the rest it started, and the "…: все подходы сделаны. Дальше …" hint
- * it put on the next exercise ([nextKey], with what was there before).
+ * exercise [key]; the fields as they were before it, the rest it started, and the record it said on the next exercise's
+ * card ([nextKey], with what was there before).
  */
 private data class Undo(
-    val text: String, val at: Long, val position: Int, val key: String, val before: Fields,
+    val at: Long, val position: Int, val key: String, val before: Fields,
     val setId: Long? = null, val deleted: SetEntity? = null, val startedRest: Boolean = false,
     val nextKey: String? = null, val nextBefore: Pair<String, Int>? = null,
 )
@@ -340,6 +359,13 @@ fun WorkoutScreen(workoutId: Long) {
     var typing by remember { mutableStateOf(false) }
     var typingReps by remember { mutableStateOf(false) }
     var noting by remember { mutableStateOf(false) }
+    var how by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    // During the rest: its card put aside to see the set (another exercise, the plates); the rest goes on.
+    var peek by rememberSaveable { mutableStateOf(false) }
+    // A stop of the line opened by the person: a done one stays open for a set more.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    val program by repo.store.program.collectAsState(initial = null)
     var hintOff by remember { mutableStateOf(forma.app.ui.RestTimer.hintOff(context)) }
     val lastReport by produceState<Pair<List<SetEntity>, SlotReport?>?>(null, item.exerciseId) {
         value = repo.lastReport(item.exerciseId)?.takeIf { it.first.firstOrNull()?.workoutId != workoutId }
@@ -366,6 +392,7 @@ fun WorkoutScreen(workoutId: Long) {
         if (u.before.advice != null) advice[u.key] = u.before.advice else advice.remove(u.key)
         u.nextKey?.let { k -> if (u.nextBefore != null) advice[k] = u.nextBefore else advice.remove(k) }
         current = u.position
+        peek = false
         scope.launch {
             u.setId?.let { repo.deleteSet(it) }
             u.deleted?.let { repo.db.sets().insert(it) }
@@ -381,292 +408,270 @@ fun WorkoutScreen(workoutId: Long) {
         if (!granted && !notificationsAskable(context)) openNotificationSettings(context) else askExactAlarms(context)
     }
 
-    // The set panel stays at the bottom: weight, reps, reserve and "done" are always at hand, the rest is inside it.
-    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
-        // A small phone with a large font: the panel scrolls inside rather than push the top bar off the screen.
-        val panelMax = maxHeight * 0.75f
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                val elapsed = ((tick - w.startedAt) / 1000).toInt().coerceAtLeast(0)
-                TopBar(plan.title, "${Ru.clock(elapsed)} · ${plan.items.indexOf(item) + 1} из ${plan.items.size}", onBack = { nav.back() }) {
-                    GhostButton("Закончить", { finishing = true }, height = 48.dp)
+    // The set logged: one action for «Подход сделан» and for a set past the plan.
+    val logSet: () -> Unit = logSet@{
+        // A double tap of a sweaty finger is one set, not two.
+        val tap = android.os.SystemClock.elapsedRealtime()
+        if (tap - lastLogAt < 1500) return@logSet
+        lastLogAt = tap
+        // A hold still on the stopwatch: its seconds are the set's, as «Стоп» would have put them in the field
+        // (none while still getting into position), and the stopwatch stops with the set.
+        holdFrom?.let { from ->
+            holdFrom = null
+            heldSeconds(from, System.currentTimeMillis())?.let { inp.reps = max(1, it) }
+        }
+        // The advice reads the reserve on the person's own scale; the set is saved as rated.
+        val doneSet = DoneSet(inp.weight, inp.reps, forma.core.strength.RirScale.correct(inp.rir, rirBias))
+        val logged = item
+        val key = keyOf(logged)
+        val before = fieldsOf(logged, inp)
+        val prior = mine.map(::corrected)
+        val record = recordAfter(ex, logged.prescription, prior, doneSet, best, bw)
+        // The next set goes by the sets as rated ([rated]), the same as when this screen is opened again.
+        val asRated = mine.map(::rated) + DoneSet(inp.weight, inp.reps, inp.rir)
+        scope.launch {
+            val id = repo.logSet(workoutId, logged, inp.weight, inp.reps, inp.rir)
+            // The next set, with the numbers already in the fields — or, the exercise done, on to the next one: the line
+            // shows where the session went.
+            val ns = Progression.nextSet(ex, logged.prescription, asRated, bw)
+            val closes = n + 1 >= planned
+            val nx = if (closes) nextOpen(plan.items, logged.position, ::count) else null
+            val recordText = record?.let {
+                "Рекорд. " + if (ex.load == LoadKind.EXTERNAL) "Около ${Texts.oneRm(ex, it)}${Texts.hand(ex)} на 1\u00A0раз. " else ""
+            } ?: ""
+            var nextKey: String? = null
+            var nextBefore: Pair<String, Int>? = null
+            if (ns != null) {
+                inp.weight = ns.weight
+                inp.reps = ns.reps
+                advice[key] = recordText + Texts.nextSet(ex, ns) to ns.change
+            } else {
+                advice.remove(key)
+                if (record != null) {
+                    // Said on the next exercise's card, or, after the very last set, on the last one.
+                    nextKey = nx?.let(::keyOf)
+                    nextBefore = nextKey?.let { advice[it] }
+                    advice[nextKey ?: key] = recordText.trim() to 0
                 }
-                ScreenHint(Hints.WORKOUT, Hints.WORKOUT_TEXT)
-                // «Тренировка полегче», not «Лёгкая неделя»: the same banner shows on a «Так себе» day and on legs 0–3 days before a race.
-                if (plan.deload) Banner(plan.why ?: "Тренировка полегче: меньше подходов, вес легче. Не доводи до отказа.", F.c.warn)
-
-                // Exercise switcher.
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    plan.items.forEach { it2 ->
-                        val complete = count(it2.position) >= it2.prescription.sets
-                        val sel = it2.position == item.position
-                        val shape = if (F.shape.pill) RoundedCornerShape(50) else RoundedCornerShape(F.shape.radiusSmall)
-                        Row(
-                            Modifier.height(44.dp).clip(shape)
-                                .background(if (sel) F.c.text else if (complete) F.c.surface2 else Color.Transparent)
-                                .border(if (F.shape.border > 0.dp) F.shape.border else 1.dp, if (sel) F.c.text else F.c.line, shape)
-                                .selectable(selected = sel, role = Role.Tab) { current = it2.position }.padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (complete) Icon(Ic.check, null, tint = if (sel) F.c.bg else F.c.good, modifier = Modifier.size(14.dp))
-                            Text(it2.name, style = T.body(13.sp, FontWeight.Bold).copy(color = if (sel) F.c.bg else F.c.text), maxLines = 1)
-                        }
-                    }
-                    val shape = if (F.shape.pill) RoundedCornerShape(50) else RoundedCornerShape(F.shape.radiusSmall)
-                    Box(
-                        Modifier.size(44.dp).clip(shape).border(if (F.shape.border > 0.dp) F.shape.border else 1.dp, F.c.line, shape)
-                            .clickable(onClickLabel = "Добавить упражнение") { nav.push(Screen.Library(forma.app.ui.LibraryMode.AddToWorkout(workoutId))) },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Ic.plus, "Добавить упражнение", tint = F.c.text, modifier = Modifier.size(16.dp)) }
-                }
-
-                // Header: the exercise, then what to do with it, the biggest things on the screen; the rest is behind the
-                // buttons (22 December: «75 кг, 3 по 6» was a grey line under two buttons, one of them red, and three links).
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // The name gets the whole width (the buttons beside it cut «ПРИСЕДАНИЯ» into «ПРИСЕД / АНИЯ»).
-                    // How to do it, what works and why it stands here: open the first time on the exercise, a tap away after.
-                    var how by rememberSaveable(item.exerciseId) { mutableStateOf(item.prescription.calibrate) }
-                    val swap = { nav.push(Screen.Library(forma.app.ui.LibraryMode.SwapInWorkout(workoutId, item.position, item.exerciseId))) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FitTitle(titleText(item.name), style = T.title(22.sp), modifier = Modifier.weight(1f))
-                        Box {
-                            var menu by remember(item.position) { mutableStateOf(false) }
-                            RoundIcon(Ic.more, "Ещё", { menu = true })
-                            androidx.compose.material3.DropdownMenu(menu, { menu = false }, containerColor = F.c.surface2) {
-                                @Composable fun row(text: String, act: () -> Unit) =
-                                    androidx.compose.material3.DropdownMenuItem({ Text(text, style = T.body(15.sp)) }, { menu = false; act() })
-                                // Between the sets «Как делать» lives here: the row of buttons is gone with the first set.
-                                if (mine.isNotEmpty()) row(if (how) "Скрыть технику" else "Как делать") { how = !how }
-                                row(if (note == null) "Добавить заметку" else "Изменить заметку") { noting = true }
-                                if (mine.isEmpty() && plan.items.size > 1) row("Убрать упражнение") { removing = item.position }
-                            }
-                        }
-                    }
-                    val p = item.prescription
-                    // The figure is read before every set, the name once: the figure is the largest thing (22 December, after
-                    // the logging screens of Gravitus and Strong), written as the plan is everywhere: «3×6 · 75 кг».
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val big = T.number(46.sp)
-                        BasicText(
-                            forma.app.ui.theme.numText(prescriptionBig(ex, p), big), style = big.copy(color = F.c.text), maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = 46.sp, stepSize = 2.sp),
-                        )
-                        prescriptionRest(ex, p).takeIf { it.isNotEmpty() }?.let { Text(it, style = T.body(17.sp)) }
-                    }
-                    // The person's own note on the exercise: the seat, the grip — what is forgotten from one week to the next.
-                    if (note != null) {
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(F.shape.radiusSmall)).background(F.c.surface2)
-                                .clickable(onClickLabel = "Изменить заметку") { noting = true }.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(Ic.pin, null, tint = F.c.text2, modifier = Modifier.size(14.dp))
-                            Text(note, style = T.body(14.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f))
-                        }
-                    }
-                    if (ex.equipment == Equipment.BARBELL && ex.bar != null && inp.weight > ex.bar!!) PlatesLine(inp.weight, ex.bar!!)
-                    val last = lastReport
-                    when {
-                        p.phase == forma.core.strength.Phase.TEST -> Hint(
-                            "Проверка максимума. После разминки по 1 разу: " +
-                                p.attempts.orEmpty().joinToString(", потом ") { Texts.weight(ex, it) } +
-                                ". Между попытками 3–5\u00A0минут, со страховкой. Отмечай только удачную. Если попытка пошла тяжело или не вышла, на этом всё.",
-                            F.c.accent, Ic.info,
-                        )
-                        p.phase == forma.core.strength.Phase.TAPER -> Hint(
-                            "Скоро проверка максимума. Подходов вдвое меньше, вес тот же.",
-                            F.c.accent, Ic.info,
-                        )
-                        p.calibrate -> Hint(
-                            "${Texts.startWith(ex, inp.weight)}. Стоп, когда можешь ещё\u00A0${p.rir}, но не больше 15\u00A0раз.",
-                            F.c.accent, Ic.info,
-                        )
-                        // «Прошлый раз 80 кг × 8 · 85 кг × 6, 5.» alone: what changed since is in the fields, and the summary
-                        // said it. Each weight with the sets done at it, as the summary writes them (23 November: the heaviest
-                        // weight with every rep after it showed 8 reps at 85 that never happened). Plain, with no arrow: a miss
-                        // shows in the reps. A lighter session says so, or «72,5» next to today's «82,5» reads as +10 kg at once.
-                        last != null -> {
-                            val done = setsLine(ex, last.first.map { it.weight to it.reps })
-                            val lighter = last.second?.outcome == forma.core.strength.Outcome.Deload
-                            Text(
-                                if (lighter) "В прошлый раз было полегче: $done." else "В прошлый раз $done.",
-                                style = T.secondary(14.sp),
-                            )
-                        }
-                    }
-                    // Help is a band or the gravitron, and not every gym has one: what to do without it.
-                    if (ex.assisted && (p.weight ?: 0.0) < 0) {
-                        val pull = ex.pattern == forma.core.model.Pattern.VERTICAL_PULL
-                        Hint(
-                            "Помощь даёт гравитрон или резинка. Если их нет, " +
-                                (if (pull) "подойдёт тяга верхнего блока" else "подойдут обратные отжимания от скамьи") + ". " +
-                                "Когда сможешь 5 раз без помощи, план её уберёт.",
-                            F.c.accent, Ic.info,
-                        )
-                    }
-                    // Before the first set: how to do it, or another exercise in its place (the sets belong to the exercise).
-                    if (mine.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GhostButton(if (how) "Скрыть" else "Как делать", { how = !how })
-                        GhostButton("Заменить", swap)
-                    }
-                    if (how) {
-                        forma.core.model.Cues.of(item.exerciseId)?.let { Text(it, style = T.body(15.sp)) }
-                        Text(Texts.muscles(ex), style = T.secondary(14.sp))
-                        Text(Texts.roleLine(item.slot.role, ex) + " " + Texts.orderWhy(item.slot.role, ex), style = T.secondary(14.sp))
-                    }
-                }
-
-                // Warm-up: before the first working set, ticked off or skipped — not working sets, so not counted.
-                if (mine.isEmpty()) {
-                    val skipKey = "${keyOf(item)}:skip"
-                    when {
-                        item.warmups.isNotEmpty() && skipKey in warmMarks -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Разминка пропущена", style = T.secondary(13.sp), modifier = Modifier.weight(1f))
-                            TextButton({ warmMarks.remove(skipKey) }) { Text("Вернуть", style = T.body(14.sp, FontWeight.Bold).copy(color = F.c.accent)) }
-                        }
-                        item.warmups.isNotEmpty() -> Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Разминка", style = T.body(16.sp, FontWeight.ExtraBold), modifier = Modifier.weight(1f))
-                                Text(
-                                    "Пропустить", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.text2),
-                                    modifier = Modifier.clickable(onClickLabel = "Пропустить разминку") { warmMarks.add(skipKey) }.padding(start = 16.dp, top = 14.dp, bottom = 14.dp),
-                                )
-                            }
-                            item.warmups.forEachIndexed { i, s ->
-                                val key = "${keyOf(item)}:$i"
-                                val ticked = key in warmMarks
-                                Hairline()
-                                Row(
-                                    Modifier.fillMaxWidth().clickable(onClickLabel = if (ticked) "Снять отметку" else "Отметить разминочный подход") {
-                                        if (ticked) warmMarks.remove(key) else warmMarks.add(key)
-                                    }.testTag("warm-up").padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    NumText(Texts.weightReps(ex, s.weight, s.reps), style = T.number(17.sp).copy(color = if (ticked) F.c.text3 else F.c.text), modifier = Modifier.weight(1f))
-                                    // An empty ring asks to be ticked: no line of words over the list.
-                                    Box(
-                                        Modifier.size(24.dp).clip(CircleShape).then(if (ticked) Modifier.background(F.c.good) else Modifier.border(1.5.dp, F.c.text3, CircleShape)),
-                                        contentAlignment = Alignment.Center,
-                                    ) { if (ticked) Icon(Ic.check, null, tint = F.c.onData, modifier = Modifier.size(14.dp)) }
-                                }
-                            }
-                        }
-                        item.noWarmUp != null -> Text(item.noWarmUp, style = T.secondary(13.sp))
-                    }
-                }
-
-                // Logged sets.
-                if (mine.isNotEmpty()) {
-                    Column {
-                        mine.forEachIndexed { i, s ->
-                            Hairline()
-                            Row(
-                                Modifier.fillMaxWidth().clickable(onClickLabel = "Исправить подход") { editing = s }.padding(vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                NumText("${i + 1}", style = T.number(16.sp).copy(color = F.c.text2), modifier = Modifier.width(32.dp))
-                                NumText(Texts.weightReps(ex, s.weight, s.reps), style = T.number(18.sp).copy(color = if (F.type.mega) F.c.text2 else F.c.text), modifier = Modifier.weight(1f))
-                                if (s.rir != null) Text("ещё ${if (s.rir >= 5) "5+" else s.rir}", style = T.secondary(13.sp), modifier = Modifier.padding(end = 10.dp))
-                                // Minimal: a done set is a grey line with a plain tick.
-                                if (F.type.mega) Icon(Ic.check, null, tint = F.c.text3, modifier = Modifier.size(18.dp))
-                                else Box(Modifier.size(24.dp).clip(CircleShape).background(F.c.strength), contentAlignment = Alignment.Center) {
-                                    Icon(Ic.check, null, tint = F.c.onData, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(4.dp))
             }
+            inp.rir = null
+            // The very last set of the session: nothing to rest for.
+            val lastOfAll = closes && nx == null
+            // Rest from this set: how hard it was, how heavy, the exercise, how this person recovers.
+            val restAdvice = forma.core.strength.RestAdvice.after(
+                logged.slot.restSec, doneSet.reps, doneSet.rir, logged.prescription.rir, ex.compound, plan.deload, 0, logged.restOwn,
+                target = if (logged.prescription.calibrate) null else logged.prescription.reps,
+            )
+            if (ns != null && ex.load != LoadKind.TIMED && !settings.autoRest) {
+                // «Отдых 2:20.» without the reasons: «2:20: был запас» read as a time, and the verdict before it says it.
+                // Only with no timer: the rest's own card counts the same time down.
+                advice[key] = (advice[key]?.first ?: "") + " Отдых ${Ru.clock(restAdvice.sec)}." to ns.change
+            }
+            val startsRest = settings.autoRest && !lastOfAll
+            if (startsRest) {
+                forma.app.ui.RestTimer.start(context, workoutId, restAdvice.sec * 1000L, settings.beeps, settings.vibration)
+            } else if (lastOfAll) forma.app.ui.RestTimer.stop()
+            undo = Undo(System.currentTimeMillis(), logged.position, key, before, setId = id, startedRest = startsRest, nextKey = nextKey, nextBefore = nextBefore)
+            peek = false
+            opened = false
+            if (nx != null) current = nx.position
+        }
+    }
 
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = panelMax).background(F.c.bg).navigationBarsPadding()
-                    .padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 10.dp),
-            ) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Hairline()
-                    // Left open on an earlier day (a set or two, then the stadium and a break): said here, always in view,
-                    // with the way to finish it. Another day's sets must not go into it unnoticed, and the elapsed
-                    // «168:04:10» in the top bar said nothing of it (the audit of November).
-                    if (w.epochDay < today.toEpochDay()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Начата ${shortDate(java.time.LocalDate.ofEpochDay(w.epochDay))}", style = T.body(14.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f))
-                            TextButton({ finishing = true }) { Text("Закончить", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.accent)) }
-                        }
-                    }
-                    if (rest != null) {
-                        val leftMs = rest.endAt - now
-                        // While the current exercise has sets left it comes next, else the next one with sets left. Named
-                        // only when it is another exercise: the one on the screen is in its title and chip already.
-                        val next = if (n < planned) item else nextOpen(plan.items, item.position, ::count)
-                        RestBar(
-                            leftMs, (leftMs.toFloat() / rest.totalMs).coerceIn(0f, 1f), next?.takeIf { it.position != item.position }?.name,
-                            onMinus = { forma.app.ui.RestTimer.adjust(context, -15_000, settings.beeps, settings.vibration) },
-                            onPlus = { forma.app.ui.RestTimer.adjust(context, 15_000, settings.beeps, settings.vibration) },
-                            onSkip = { forma.app.ui.RestTimer.stop() },
-                            modifier = Modifier,
-                        )
-                        // The end of the rest with the screen off needs notifications and, on Android 12+, exact alarms.
-                        val blocked = !forma.app.ui.RestTimer.notificationsAllowed(context) || !forma.app.ui.RestTimer.exactAllowed(context)
-                        if (blocked && !hintOff) {
-                            Column {
-                                Text(
-                                    "Чтобы слышать конец отдыха с выключенным экраном, разреши уведомления и будильники.",
-                                    style = T.secondary(13.sp),
-                                )
+    // The session as one line (Denis picked «Маршрут», 22 December): the exercises done above with their sets, the one
+    // now open in its place, the ones ahead under it. Everything pressed is on the open card.
+    val line = gymLine(program, w.templateId)
+    fun complete(i: LiftItem) = count(i.position) >= i.prescription.sets
+    val allDone = plan.items.all(::complete)
+    // Every planned set done: the line ends in «Закончить тренировку» (23 November: it sat in a top bar that scrolls away).
+    // A tap on a stop opens its exercise again for one set more.
+    val showItem = !allDone || opened
+    val at = if (showItem) plan.items.indexOf(item) else plan.items.size
+    val rail = railAhead
+    fun reached(i: Int) = i == at || plan.items.getOrNull(i)?.let(::complete) == true
+    fun rail(i: Int) = if (reached(i) && reached(i + 1)) line.fill else rail
+    // The rest is over, or put aside to look at the set: the set's card is open.
+    val restOver by remember(rest) { derivedStateOf { rest != null && now >= rest.endAt } }
+    val resting = rest != null && !restOver && !peek && showItem
+    val fresh by remember { derivedStateOf { undo?.let { tick - it.at < UNDO_MS } == true } }
+    // The set just done left unrated (Denis, 25 November: «нужно сделать напоминание … потому что можно забыть нажать»):
+    // the last set of the session by time, whichever exercise it was (the screen moves on after an exercise's last set,
+    // the one that matters most); gone once rated or once the next set is written.
+    val unrated = sets.maxByOrNull { it.doneAt }?.takeIf { s ->
+        s.rir == null && plan.items.firstOrNull { it.position == s.position }?.let { exerciseOf(it.exerciseId, stored, it).load != LoadKind.TIMED } == true
+    }
+    fun rate(s: SetEntity, v: Int) {
+        val fixed = s.copy(rir = v)
+        scope.launch { repo.updateSet(fixed) }
+        // Of this exercise: the next set follows the rating; what was typed for it since stays.
+        if (s.position == item.position) resume(inp, item, mine.map { if (it.id == fixed.id) fixed else it }, was = mine)
+    }
+
+    // The card in view, its button above the edge of the screen: after every set, a rest, another exercise. One stop
+    // above it stays when there is room.
+    val scroll = rememberScrollState()
+    var viewport by remember { mutableIntStateOf(0) }
+    var warmTop by remember { mutableIntStateOf(-1) }
+    var card by remember { mutableStateOf(0 to 0) }
+    val stopPx = with(LocalDensity.current) { 52.dp.roundToPx() }
+    var placed by remember { mutableStateOf(false) }
+    val warming = showItem && mine.isEmpty() && item.warmups.isNotEmpty() && "${keyOf(item)}:skip" !in warmMarks &&
+        item.warmups.indices.any { "${keyOf(item)}:$it" !in warmMarks }
+    LaunchedEffect(at, resting, card, viewport, warming) {
+        val (top, bottom) = card
+        if (viewport == 0 || bottom == 0) return@LaunchedEffect
+        val from = if (warming && warmTop >= 0) warmTop else top
+        val target = when {
+            bottom - (from - stopPx) <= viewport -> from - stopPx
+            bottom - from <= viewport || !warming -> bottom - viewport
+            else -> from
+        }.coerceAtLeast(0)
+        if (placed) scroll.animateScrollTo(target) else scroll.scrollTo(target)
+        placed = true
+    }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        val old = w.epochDay < today.toEpochDay()
+        // A narrow phone or a large font: the time goes under the name, the name stays whole.
+        val tight = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 340
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BackButton { nav.back() }
+            Column(Modifier.weight(1f)) {
+                BasicText(plan.title, style = T.title(22.sp), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 22.sp, stepSize = 0.5.sp))
+                // Left open on an earlier day (a set or two, then the stadium and a break): said here, always in view, beside
+                // the way to finish it. Another day's sets must not go into it unnoticed, and «168:04:10» said nothing of it.
+                if (old) Text("Начата ${shortDate(java.time.LocalDate.ofEpochDay(w.epochDay))}", style = T.secondary(15.sp))
+                else if (tight) SessionClock { tick - w.startedAt }
+            }
+            if (!old && !tight) SessionClock { tick - w.startedAt }
+            LineButton("Закончить", { finishing = true }, darkCard, quiet = true, height = 46.dp)
+        }
+        Column(
+            Modifier.weight(1f).onSizeChanged { viewport = it.height }.verticalScroll(scroll).padding(horizontal = 20.dp)
+                .navigationBarsPadding().padding(top = 4.dp, bottom = 20.dp),
+        ) {
+            ScreenHint(Hints.WORKOUT, Hints.WORKOUT_TEXT)
+            // «Тренировка полегче», not «Лёгкая неделя»: the same banner shows on a «Так себе» day and on legs 0–3 days before a race.
+            if (plan.deload) Banner(plan.why ?: "Тренировка полегче: меньше подходов, вес легче. Не доводи до отказа.", F.c.warn, Modifier.padding(bottom = 8.dp))
+
+            @Composable fun openCard(above: Color?, below: Color?) {
+                val where = Modifier.onPlaced { c -> c.positionInParent().y.roundToInt().let { y -> card = y to y + c.size.height } }
+                if (resting && rest != null) {
+                    // The end of the rest with the screen off needs notifications and, on Android 12+, exact alarms.
+                    val blocked = !forma.app.ui.RestTimer.notificationsAllowed(context) || !forma.app.ui.RestTimer.exactAllowed(context)
+                    RestCard(
+                        { rest.endAt - now }, rest.totalMs, item.name, if (n < planned) "Подход ${n + 1} из $planned" else "Дополнительный подход", Texts.weightReps(ex, inp.weight, inp.reps), line, above, below, where,
+                        // Left unrated, the question under it says so itself.
+                        advice = advice[keyOf(item)]?.takeIf { unrated == null || it.second != 0 || it.first.startsWith("Рекорд") }?.first,
+                        plates = if (ex.equipment == Equipment.BARBELL && ex.bar != null && inp.weight > ex.bar!!) ({ PlatesRow(inp.weight, ex.bar!!, darkCard) }) else null,
+                        unrated = unrated != null, onRate = { v -> unrated?.let { rate(it, v) } },
+                        onUndo = undo?.takeIf { it.setId != null }?.let { u -> { takeBack(u) } },
+                        onShowSet = { peek = true },
+                        onMore = { forma.app.ui.RestTimer.adjust(context, 30_000, settings.beeps, settings.vibration) },
+                        onSkip = { forma.app.ui.RestTimer.stop() },
+                        ask = if (blocked && !hintOff) ({
+                            Column(Modifier.padding(top = 12.dp)) {
+                                Text("Чтобы слышать конец отдыха с выключенным экраном, разреши уведомления и будильники.", style = T.secondary(15.sp))
                                 Row {
                                     TextButton({
                                         if (!forma.app.ui.RestTimer.notificationsAllowed(context)) {
                                             notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                                         } else askExactAlarms(context)
-                                    }) { Text("Разрешить", style = T.body(14.sp, FontWeight.Bold).copy(color = F.c.accent)) }
+                                    }) { Text("Разрешить", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.accent)) }
                                     TextButton({
                                         hintOff = true
                                         forma.app.ui.RestTimer.setHintOff(context)
-                                    }) { Text("Не надо", style = T.body(14.sp)) }
+                                    }) { Text("Не надо", style = T.body(15.sp)) }
                                 }
                             }
-                        }
-                    }
-                    // The set just logged (or deleted) can be taken back for a few seconds: a tap too early, the wrong numbers.
-                    val u = undo
-                    if (u != null && tick - u.at < UNDO_MS) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(u.text, style = T.secondary(14.sp), modifier = Modifier.weight(1f))
-                            TextButton({ takeBack(u) }) { Text("Отменить", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.accent)) }
-                        }
-                    }
-                    advice[keyOf(item)]?.let { (text, change) ->
-                        Hint(text, when { change > 0 -> F.c.good; change < 0 -> F.c.warn; else -> F.c.strength }, when { change > 0 -> Ic.up; change < 0 -> Ic.down; else -> Ic.info })
-                    }
-                    // The set just done left unrated (Denis, 25 November: «нужно сделать напоминание … потому что можно забыть
-                    // нажать»): asked here, where the eyes are after «Подход сделан», and answered with one tap — no dialog. The
-                    // last set of the session by time, whichever exercise it was (the screen moves on after an exercise's last
-                    // set, the one that matters most); gone once rated or once the next set is written.
-                    val unrated = sets.maxByOrNull { it.doneAt }?.takeIf { s ->
-                        s.rir == null && plan.items.firstOrNull { it.position == s.position }?.let { exerciseOf(it.exerciseId, stored, it).load != LoadKind.TIMED } == true
-                    }
-                    if (unrated != null) {
-                        Column(Modifier.testTag("rate-last"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Hint("Сколько повторов ещё оставалось в прошлом подходе?", F.c.warn, Ic.info)
-                            RirChips(null) { v ->
-                                if (v != null) {
-                                    val fixed = unrated.copy(rir = v)
-                                    scope.launch { repo.updateSet(fixed) }
-                                    // Of this exercise: the next set follows the rating; what was typed for it since stays.
-                                    if (unrated.position == item.position) resume(inp, item, mine.map { if (it.id == fixed.id) fixed else it }, was = mine)
-                                }
-                            }
-                        }
-                    }
-                    // The «+» set's rule, its own line right above its label, whenever it is the next set: the advice above
-                    // can be gone (after «Отменить», an edit, back to the exercise), and the scroll above is out of view
-                    // while resting (23 November: it sat under the logged sets, behind this panel).
-                    if (plusSet) Hint(lastSetRule(item.prescription), F.c.strength, Ic.info)
-                    Text(if (n < planned) "Подход ${n + 1} из $planned" else "Дополнительный подход", style = T.body(16.sp, FontWeight.ExtraBold))
-                    if (n < planned) forma.app.ui.components.Segments(n, planned, now = true)
+                        }) else null,
+                    )
+                    return
+                }
+                LineCard(line, above, below, where) {
+                    val p = item.prescription
                     val timed = ex.load == LoadKind.TIMED
+                    Row(Modifier.heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FitTitle(titleText(item.name), T.title(26.sp).copy(color = line.ink, lineHeight = 30.sp), Modifier.weight(1f))
+                        Box {
+                            var menu by remember(item.position) { mutableStateOf(false) }
+                            Box(
+                                Modifier.offset(x = 10.dp).size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Ещё") { menu = true },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Ic.more, "Ещё", tint = line.ink, modifier = Modifier.size(22.dp)) }
+                            androidx.compose.material3.DropdownMenu(menu, { menu = false }, containerColor = F.c.surface2) {
+                                @Composable fun row(text: String, act: () -> Unit) =
+                                    androidx.compose.material3.DropdownMenuItem({ Text(text, style = T.body(16.sp)) }, { menu = false; act() })
+                                row("Как делать") { how = true }
+                                // Before the first set: another exercise in its place (the sets belong to the exercise).
+                                if (mine.isEmpty()) row("Заменить упражнение") { nav.push(Screen.Library(forma.app.ui.LibraryMode.SwapInWorkout(workoutId, item.position, item.exerciseId))) }
+                                row(if (note == null) "Добавить заметку" else "Изменить заметку") { noting = true }
+                                if (mine.isEmpty() && plan.items.size > 1) row("Убрать упражнение") { removing = item.position }
+                            }
+                        }
+                    }
+                    // The set, and at its right what is passing: a set just taken back, the rest still going or run over.
+                    NameValue(
+                        Modifier.heightIn(min = 40.dp),
+                        name = {
+                            Text(
+                                if (n < planned) "Подход ${n + 1} из $planned" else "Дополнительный подход",
+                                style = T.body(17.sp, FontWeight.Bold).copy(color = line.ink),
+                            )
+                        },
+                        value = {
+                            val u = undo
+                            when {
+                                u != null && fresh -> CardLink(if (u.deleted != null) "Вернуть подход" else "Отменить подход", line) { takeBack(u) }
+                                rest != null -> RestLeft({ rest.endAt - now }, line) { if (!restOver) peek = false }
+                            }
+                        },
+                    )
+                    // Where to stop, said once: the last set's own rule in place of the usual one.
+                    val rule = when {
+                        p.phase == forma.core.strength.Phase.TEST -> "Проверка максимума. После разминки по 1 разу: " +
+                            p.attempts.orEmpty().joinToString(", потом ") { Texts.weight(ex, it) } +
+                            ". Между попытками 3–5\u00A0минут, со страховкой. Отмечай только удачную. Если попытка пошла тяжело или не вышла, на этом всё."
+                        n >= planned -> ""
+                        p.phase == forma.core.strength.Phase.TAPER -> "Скоро проверка максимума. Подходов вдвое меньше, вес тот же."
+                        p.calibrate -> (if (mine.isEmpty()) Texts.startWith(ex, inp.weight) + ". " else "") + "Стоп, когда можешь ещё\u00A0${p.rir}, но не больше 15\u00A0раз."
+                        plusSet -> lastSetRule(p)
+                        else -> prescriptionRest(p, timed)
+                    }
+                    if (rule.isNotEmpty()) Text(Ru.glue(rule), style = T.body(16.sp).copy(color = line.ink))
+                    Spacer(Modifier.height(4.dp))
+                    val last = lastReport
+                    when {
+                        mine.isNotEmpty() -> CardRow(if (unrated != null && unrated in mine) "Отметь запас" else "Сделано", setsLine(ex, mine.map { it.weight to it.reps }), line, "Исправить подход") {
+                            if (mine.size == 1) editing = mine.first() else picking = true
+                        }
+                        // Each weight with the sets done at it, as the summary writes them. A lighter session says so, or «72,5»
+                        // next to today's «82,5» reads as +10 kg at once.
+                        last != null && p.phase != forma.core.strength.Phase.TEST -> CardRow(
+                            if (last.second?.outcome == forma.core.strength.Outcome.Deload) "В прошлый раз, полегче" else "В прошлый раз",
+                            setsLine(ex, last.first.map { it.weight to it.reps }), line,
+                        )
+                        // A new exercise: how it is done, one tap away and in sight.
+                        p.calibrate -> CardRow("Как делать", null, line, "Показать") { how = true }
+                    }
+                    if (ex.equipment == Equipment.BARBELL && ex.bar != null && inp.weight > ex.bar!!) PlatesRow(inp.weight, ex.bar!!, line)
+                    // The person's own note on the exercise: the seat, the grip — what is forgotten from one week to the next.
+                    if (note != null) CardRow(note, null, line, "Изменить заметку") { noting = true }
+                    // Help is a band or the gravitron, and not every gym has one: what to do without it.
+                    if (ex.assisted && (p.weight ?: 0.0) < 0 && mine.isEmpty()) Text(
+                        "Помощь даёт гравитрон или резинка. Если их нет, " +
+                            (if (ex.pattern == forma.core.model.Pattern.VERTICAL_PULL) "подойдёт тяга верхнего блока" else "подойдут обратные отжимания от скамьи") + ". " +
+                            "Когда сможешь 5 раз без помощи, план её уберёт.",
+                        style = T.body(15.sp).copy(color = line.ink),
+                    )
+                    // Why the weight in the fields changed; that it stays the rest's card said already.
+                    advice[keyOf(item)]?.takeIf { it.second != 0 || !settings.autoRest || it.first.startsWith("Рекорд") }?.let { (text, _) ->
+                        Text(Ru.glue(text), style = T.body(15.sp, FontWeight.SemiBold).copy(color = line.ink), modifier = Modifier.padding(top = 2.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
                     val repsText = inp.reps.toString()
                     val repsUnit = if (timed) "сек" else "раз"
                     val repsSlot = StepperSlot(maxOf(repsText, "00", compareBy { it.length }), repsUnit) { m ->
@@ -674,15 +679,16 @@ fun WorkoutScreen(workoutId: Long) {
                             repsText, repsUnit,
                             { inp.reps = max(1, inp.reps - if (timed) 5 else 1) },
                             { inp.reps += if (timed) 5 else 1 }, m, "Меньше повторов", "Больше повторов",
-                            onLongValue = { typingReps = true },
+                            onLongValue = { typingReps = true }, paint = line,
                         )
                     }
                     if (timed) {
                         StepperGroup(listOf(repsSlot))
+                        Spacer(Modifier.height(10.dp))
                         // A plank held to the stopwatch: the seconds go into the field. A stopwatch of its own for each
                         // exercise at its place: one started on a plank does not carry over to the side plank.
                         androidx.compose.runtime.key(keyOf(item)) {
-                            HoldTimer(item.prescription.reps, holdFrom, settings.beeps, settings.vibration, { holdFrom = it }) { inp.reps = max(1, it) }
+                            HoldTimer(p.reps, holdFrom, settings.beeps, settings.vibration, line, { holdFrom = it }) { inp.reps = max(1, it) }
                         }
                     } else {
                         // Assisted pull-ups and dips go below zero: negative weight is help from a machine or band.
@@ -700,98 +706,72 @@ fun WorkoutScreen(workoutId: Long) {
                             Stepper(
                                 weightText, weightUnit,
                                 { inp.weight = max(lowest, gridDown(ex, inp.weight)) }, { inp.weight = gridUp(ex, inp.weight) }, m,
-                                "Меньше вес", "Больше вес", onLongValue = { typing = true },
+                                "Меньше вес", "Больше вес", onLongValue = { typing = true }, paint = line,
                             )
                         }
                         StepperGroup(listOf(weightSlot, repsSlot))
+                        Text("Сколько ещё можешь?", style = T.body(15.sp, FontWeight.SemiBold).copy(color = line.ink), modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
+                        ReservePicks(inp.rir, line) { inp.rir = it }
                     }
-                    if (!timed) {
-                        Text("Сколько повторов ещё оставалось?", style = T.secondary(14.sp))
-                        RirChips(inp.rir) { inp.rir = it }
-                    }
+                    Spacer(Modifier.height(12.dp))
+                    LineButton(if (n < planned) "Подход сделан" else "Ещё подход", logSet, line, Modifier.fillMaxWidth(), height = 58.dp)
                 }
-                Spacer(Modifier.height(8.dp))
-                // The set logged: one action for «Подход сделан» and for a set past the plan.
-                val logSet: () -> Unit = logSet@{
-                    // A double tap of a sweaty finger is one set, not two.
-                    val tap = android.os.SystemClock.elapsedRealtime()
-                    if (tap - lastLogAt < 1500) return@logSet
-                    lastLogAt = tap
-                    // A hold still on the stopwatch: its seconds are the set's, as «Стоп» would have put them in the field
-                    // (none while still getting into position), and the stopwatch stops with the set.
-                    holdFrom?.let { from ->
-                        holdFrom = null
-                        heldSeconds(from, System.currentTimeMillis())?.let { inp.reps = max(1, it) }
-                    }
-                    // The advice reads the reserve on the person's own scale; the set is saved as rated.
-                    val doneSet = DoneSet(inp.weight, inp.reps, forma.core.strength.RirScale.correct(inp.rir, rirBias))
-                    val logged = item
-                    val key = keyOf(logged)
-                    val before = fieldsOf(logged, inp)
-                    val prior = mine.map(::corrected)
-                    val record = recordAfter(ex, logged.prescription, prior, doneSet, best, bw)
-                    // The next set goes by the sets as rated ([rated]), the same as when this screen is opened again.
-                    val asRated = mine.map(::rated) + DoneSet(inp.weight, inp.reps, inp.rir)
-                    scope.launch {
-                        val id = repo.logSet(workoutId, logged, inp.weight, inp.reps, inp.rir)
-                        // The next set, with the numbers already in the fields — or, the exercise done, where to go on.
-                        val ns = Progression.nextSet(ex, logged.prescription, asRated, bw)
-                        val closes = n + 1 >= planned
-                        val nx = if (closes) nextOpen(plan.items, logged.position, ::count) else null
-                        val recordText = record?.let {
-                            "Рекорд. " + if (ex.load == LoadKind.EXTERNAL) "Около ${Texts.oneRm(ex, it)}${Texts.hand(ex)} на 1\u00A0раз. " else ""
-                        } ?: ""
-                        var nextKey: String? = null
-                        var nextBefore: Pair<String, Int>? = null
-                        if (ns != null) {
-                            inp.weight = ns.weight
-                            inp.reps = ns.reps
-                            advice[key] = recordText + Texts.nextSet(ex, ns) to ns.change
-                        } else {
-                            advice.remove(key)
-                            if (nx != null) {
-                                nextKey = keyOf(nx)
-                                nextBefore = advice[nextKey]
-                                // The next one named once, with no numbers and no dash: its numbers are in the fields and its
-                                // header, where it stands in the day under «Зачем и какие мышцы». Named at all because the scroll
-                                // stays where it was, so its title and chip can be out of view.
-                                advice[nextKey] = recordText + "${logged.name}: все подходы сделаны. Дальше ${inSentence(nx.name)}." to 0
-                            } else if (record != null) {
-                                // The very last set of the session: no next set or exercise to say it with, so it stays here.
-                                advice[key] = recordText.trim() to 1
-                            }
-                        }
-                        inp.rir = null
-                        // The very last set of the session: nothing to rest for.
-                        val lastOfAll = closes && nx == null
-                        // Rest from this set: how hard it was, how heavy, the exercise, how this person recovers.
-                        val restAdvice = forma.core.strength.RestAdvice.after(
-                            logged.slot.restSec, doneSet.reps, doneSet.rir, logged.prescription.rir, ex.compound, plan.deload, 0, logged.restOwn,
-                            target = if (logged.prescription.calibrate) null else logged.prescription.reps,
+            }
+
+            plan.items.forEachIndexed { i, it2 ->
+                val above = if (i == 0) null else rail(i - 1)
+                if (i == at) androidx.compose.runtime.key(keyOf(item)) {
+                    // Warm-up: before the first working set, ticked off or skipped — not working sets, so not counted.
+                    val warm = mine.isEmpty() && item.warmups.isNotEmpty()
+                    if (warm) Column(Modifier.onPlaced { warmTop = it.positionInParent().y.roundToInt() }) {
+                        val skipKey = "${keyOf(item)}:skip"
+                        WarmUpStops(
+                            item, ex, item.warmups.indices.filter { "${keyOf(item)}:$it" in warmMarks }.toSet(), skipKey in warmMarks, line, above,
+                            onTick = { k -> "${keyOf(item)}:$k".let { if (it in warmMarks) warmMarks.remove(it) else warmMarks.add(it) } },
+                            onAll = { item.warmups.indices.map { "${keyOf(item)}:$it" }.filter { it !in warmMarks }.let { warmMarks.addAll(it) } },
+                            onSkip = { warmMarks.add(skipKey) },
+                            onBack = { warmMarks.removeAll { it.startsWith("${keyOf(item)}:") } },
                         )
-                        if (ns != null && ex.load != LoadKind.TIMED && !settings.autoRest) {
-                            // «Отдых 2:20.» without the reasons: «2:20: был запас» read as a time, and the verdict before it says it.
-                            // Only with no timer: the rest bar counts the same time down above this line.
-                            advice[key] = (advice[key]?.first ?: "") + " Отдых ${Ru.clock(restAdvice.sec)}." to ns.change
-                        }
-                        val startsRest = settings.autoRest && !lastOfAll
-                        if (startsRest) {
-                            forma.app.ui.RestTimer.start(context, workoutId, restAdvice.sec * 1000L, settings.beeps, settings.vibration)
-                        } else if (lastOfAll) forma.app.ui.RestTimer.stop()
-                        undo = Undo(
-                            "Подход ${n + 1} записан", System.currentTimeMillis(), logged.position, key, before,
-                            setId = id, startedRest = startsRest, nextKey = nextKey, nextBefore = nextBefore,
-                        )
-                        if (nx != null) current = nx.position
-                    }
+                    } else if (mine.isEmpty() && item.noWarmUp != null) Text(
+                        item.noWarmUp, style = T.secondary(15.sp), modifier = Modifier.fillMaxWidth().onLine(above, above).padding(start = 38.dp, top = 6.dp, bottom = 6.dp),
+                    )
+                    openCard(if (warm) line.fill else above, rail(i))
+                } else {
+                    val done = complete(it2)
+                    val c = count(it2.position)
+                    Stop(
+                        it2.name,
+                        when {
+                            done -> setsLine(exerciseOf(it2.exerciseId, stored, it2), doneBy[it2.position].orEmpty().map { it.weight to it.reps })
+                            c > 0 -> "$c из ${it2.prescription.sets}"
+                            else -> prescriptionShort(it2.prescription.sets, it2.prescription.reps, it2.prescription.weight, it2.exerciseId)
+                        },
+                        mark = if (done || c > 0) line.fill else ringAhead, hole = if (done) line.ink else F.c.bg, above = above, below = rail(i),
+                        text = if (done || c > 0) F.c.text else F.c.text2, ticked = done,
+                        onClick = { current = it2.position; opened = true; peek = true }, onClickLabel = "Открыть упражнение",
+                    )
                 }
-                // Every planned set of the session done (23 November: «Завершить» sat in a top bar that scrolls away, and the big
-                // button still said «Подход сделан»; the session was left open): the main action is to finish, a set more stays.
-                val sessionDone = n >= planned && nextOpen(plan.items, item.position, ::count) == null
-                if (sessionDone) {
-                    PrimaryButton("Закончить тренировку", { finishing = true }, Modifier.fillMaxWidth(), color = if (F.type.mega) F.c.accent else F.c.strength, textColor = if (F.type.mega) F.c.onAccent else F.c.onData, icon = Ic.check)
-                    GhostButton("Ещё подход", logSet, Modifier.fillMaxWidth(), height = 48.dp)
-                } else PrimaryButton("Подход сделан", logSet, Modifier.fillMaxWidth(), color = if (F.type.mega) F.c.accent else F.c.strength, textColor = if (F.type.mega) F.c.onAccent else F.c.onData, icon = Ic.check)
+            }
+            if (allDone) LineCard(line, rail(plan.items.lastIndex), rail, if (showItem) Modifier else Modifier.onPlaced { c -> c.positionInParent().y.roundToInt().let { y -> card = y to y + c.size.height } }) {
+                NameValue(
+                    Modifier.heightIn(min = 44.dp), name = { Text("Всё сделано", style = T.title(26.sp).copy(color = line.ink)) },
+                    value = { undo?.takeIf { it.setId != null }?.let { u -> CardLink("Отменить подход", line) { takeBack(u) } } },
+                )
+                advice[keyOf(item)]?.first?.takeIf { it.startsWith("Рекорд") }?.let { Text(Ru.glue(it), style = T.body(16.sp).copy(color = line.ink)) }
+                if (unrated != null) RateLast(line) { v -> rate(unrated, v) }
+                Spacer(Modifier.height(12.dp))
+                LineButton("Закончить тренировку", { finishing = true }, line, Modifier.fillMaxWidth(), height = 58.dp)
+            }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).drawBehind {
+                    val c = Offset(12.dp.toPx(), size.height / 2)
+                    drawLine(rail, Offset(c.x, 0f), Offset(c.x, c.y - 12.dp.toPx()), 8.dp.toPx())
+                }.clickable { nav.push(Screen.Library(forma.app.ui.LibraryMode.AddToWorkout(workoutId))) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { Icon(Ic.plus, null, tint = F.c.text2, modifier = Modifier.size(18.dp)) }
+                Spacer(Modifier.width(14.dp))
+                Text("Добавить упражнение", style = T.body(15.sp, FontWeight.Medium).copy(color = F.c.text2))
             }
         }
     }
@@ -866,7 +846,6 @@ fun WorkoutScreen(workoutId: Long) {
         )
     }
     editing?.let { s ->
-        val at = mine.indexOfFirst { it.id == s.id }
         EditSetDialog(
             s, ex, onDismiss = { editing = null },
             onSave = { fixed ->
@@ -880,10 +859,12 @@ fun WorkoutScreen(workoutId: Long) {
                 val before = fieldsOf(item, inp)
                 scope.launch { repo.deleteSet(s.id) }
                 resume(inp, item, mine.filter { it.id != s.id }, was = mine)
-                undo = Undo("Подход ${at + 1} удалён", System.currentTimeMillis(), item.position, keyOf(item), before, deleted = s)
+                undo = Undo(System.currentTimeMillis(), item.position, keyOf(item), before, deleted = s)
             },
         )
     }
+    if (picking) SetsDialog(item.name, ex, mine, { picking = false }) { picking = false; editing = it }
+    if (how) HowDialog(item, ex) { how = false }
     if (typing) {
         WeightDialog(inp.weight, ex.assisted, onDismiss = { typing = false }) { inp.weight = it; typing = false }
     }
@@ -947,96 +928,22 @@ private fun RirChips(value: Int?, onChange: (Int?) -> Unit) {
     }
 }
 
+/** How long the session has gone, by itself: it ticks every second, the screen need not. */
 @Composable
-private fun Hint(text: String, color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector = Ic.up) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, null, tint = color, modifier = Modifier.padding(top = 1.dp).size(16.dp))
-        // Coloured words on a dark ground, except the minimal looks: there the colour is the icon's, the words stay plain.
-        Text(Ru.glue(text), style = T.body(14.sp, FontWeight.SemiBold).copy(color = if (F.c.dark && !F.type.mega) color else F.c.text))
-    }
-}
+private fun SessionClock(ms: () -> Long) = NumText(Ru.clock((ms() / 1000).toInt().coerceAtLeast(0)), style = T.number(15.sp, FontWeight.Medium).copy(color = F.c.text2))
 
+/** A small way out in words at the right of a card's row. */
 @Composable
-private fun PlatesLine(total: Double, bar: Double) {
-    val l = Plates.loadout(total, bar)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("На сторону", style = T.secondary(13.sp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            l.perSide.forEach { p ->
-                val h = when {
-                    p >= 20 -> 34.dp
-                    p >= 10 -> 28.dp
-                    p >= 5 -> 22.dp
-                    else -> 16.dp
-                }
-                val c = when (p) {
-                    25.0 -> Color(0xFFD94A3F)
-                    20.0 -> Color(0xFF3D7EDE)
-                    15.0 -> Color(0xFFE2B33C)
-                    10.0 -> Color(0xFF3FA165)
-                    else -> F.c.text2
-                }
-                Box(Modifier.size(width = if (p >= 10) 8.dp else 5.dp, height = h).clip(RoundedCornerShape(2.dp)).background(c))
-            }
-            Box(Modifier.size(width = 22.dp, height = 3.dp).background(F.c.text3))
-        }
-        NumText(
-            if (l.perSide.isEmpty()) "только гриф" else l.perSide.joinToString(" + ") { Ru.kg(it) },
-            style = T.number(14.sp, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        if (!l.isExact(total)) Text("≈", style = T.secondary(13.sp))
-    }
-}
+private fun CardLink(text: String, paint: LinePaint, onClick: () -> Unit) = Text(
+    text, style = T.body(15.sp, FontWeight.SemiBold).copy(color = paint.ink),
+    modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
+)
 
-/** The rest: time left, then, past the end, how long it has run over ("+0:40"). */
+/** The rest on the set's card: how much is left (a tap goes back to it), then how long it has run over, said and not warned about. */
 @Composable
-private fun RestBar(leftMs: Long, fraction: Float, next: String?, onMinus: () -> Unit, onPlus: () -> Unit, onSkip: () -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(F.shape.radius + 2.dp)
-    var m = modifier.fillMaxWidth().clip(shape).background(F.c.surface2)
-    if (F.shape.border > 0.dp || F.c.dark) m = m.border(if (F.shape.border > 0.dp) F.shape.border else 1.dp, F.c.line, shape)
-    val over = leftMs <= 0
-    val clock = if (over) "+" + Ru.clock((-leftMs / 1000).toInt()) else Ru.clock(((leftMs + 999) / 1000).toInt())
-    if (F.type.mega) {
-        // Minimal: the word, the time large, a thin bar running down; the buttons on the right.
-        Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(labelText(if (over) "Отдых окончен" else "Отдых"), style = T.label().copy(color = F.c.text))
-                    // Past the time: said, not warned about — rest is the person's own (23 November).
-                    NumText(clock, style = T.number(26.sp).copy(color = if (over) F.c.text2 else F.c.text))
-                }
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(F.c.line)) {
-                    Box(Modifier.fillMaxWidth(if (over) 1f else fraction).height(4.dp).background(if (over) F.c.text3 else F.c.strength))
-                }
-                if (next != null) Text("дальше: $next", style = T.secondary(13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (!over) SmallButton("−15", onMinus)
-            SmallButton("+15", onPlus)
-            SmallButton("›", onSkip, "Пропустить отдых")
-        }
-        return
-    }
-    Row(m.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Ring(if (over) 1f else fraction, if (over) F.c.text3 else F.c.strength, Modifier.size(40.dp), stroke = 4.dp)
-        Column(Modifier.weight(1f)) {
-            Text(labelText(if (over) "Отдых окончен" else "Отдых"), style = T.label())
-            NumText(clock, style = T.number(22.sp).copy(color = if (over) F.c.text2 else F.c.text))
-            if (next != null) Text("дальше: $next", style = T.secondary(12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (!over) SmallButton("−15", onMinus)
-        SmallButton("+15", onPlus)
-        SmallButton("›", onSkip, "Пропустить отдых")
-    }
-}
-
-@Composable
-private fun SmallButton(text: String, onClick: () -> Unit, label: String = text) {
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        Modifier.size(width = 44.dp, height = 40.dp).clip(shape).background(if (F.c.dark) F.c.line else if (F.shape.flat) F.c.surface2 else F.c.surface)
-            .clickable(onClickLabel = label, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { NumText(text, style = T.number(13.sp, FontWeight.Bold)) }
+private fun RestLeft(leftMs: () -> Long, paint: LinePaint, onClick: () -> Unit) {
+    val left = leftMs()
+    CardLink("Отдых " + if (left <= 0) "+" + Ru.clock((-left / 1000).toInt()) else Ru.clock(((left + 999) / 1000).toInt()), paint, onClick)
 }
 
 /**
@@ -1045,7 +952,7 @@ private fun SmallButton(text: String, onClick: () -> Unit, label: String = text)
  * a start or a stop by [onStartAt], so that «Подход сделан» can take the seconds held as well.
  */
 @Composable
-private fun HoldTimer(target: Int, startAt: Long?, beep: Boolean, vibrate: Boolean, onStartAt: (Long?) -> Unit, onDone: (Int) -> Unit) {
+private fun HoldTimer(target: Int, startAt: Long?, beep: Boolean, vibrate: Boolean, paint: LinePaint, onStartAt: (Long?) -> Unit, onDone: (Int) -> Unit) {
     val context = LocalContext.current
     // From now, not from 0: a stopwatch still going when the screen comes back (a turn of the phone) shows its time at once.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -1062,21 +969,21 @@ private fun HoldTimer(target: Int, startAt: Long?, beep: Boolean, vibrate: Boole
         }
     }
     if (s == null) {
-        GhostButton("Засечь время", { now = System.currentTimeMillis(); onStartAt(now) }, Modifier.fillMaxWidth(), height = 48.dp)
+        LineButton("Засечь время", { now = System.currentTimeMillis(); onStartAt(now) }, paint, Modifier.fillMaxWidth(), quiet = true, height = 50.dp)
         return
     }
     val ms = now - s
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (ms < HOLD_LEAD_MS) {
-            Text("Приготовься: ${(HOLD_LEAD_MS - ms + 999) / 1000}", style = T.title(20.sp), modifier = Modifier.weight(1f))
-            GhostButton("Отмена", { onStartAt(null) }, height = 44.dp)
+            Text("Приготовься: ${(HOLD_LEAD_MS - ms + 999) / 1000}", style = T.title(20.sp).copy(color = paint.ink), modifier = Modifier.weight(1f))
+            LineButton("Отмена", { onStartAt(null) }, paint, quiet = true, height = 50.dp)
         } else {
             val held = ((ms - HOLD_LEAD_MS) / 1000).toInt()
             NumText(
                 "${Ru.clock(held)} из ${Ru.clock(target)}",
-                style = T.number(22.sp).copy(color = if (held >= target) F.c.good else F.c.text), modifier = Modifier.weight(1f),
+                style = T.number(22.sp).copy(color = paint.ink), modifier = Modifier.weight(1f),
             )
-            GhostButton("Стоп", { onDone(held); onStartAt(null) }, height = 44.dp, color = F.c.strength)
+            LineButton("Стоп", { onDone(held); onStartAt(null) }, paint, quiet = true, height = 50.dp)
         }
     }
 }
@@ -1245,40 +1152,21 @@ private fun NoteDialog(value: String, name: String, onDismiss: () -> Unit, onSav
     )
 }
 
-/**
- * What to do, the figure of the screen, in the plan's own way of «Сегодня» and «План»: «3×6 · 75 кг», «3×10 · по 14 кг»,
- * «3×8 · свой вес», «3×45 с»; «75 кг × 6» is a set done. The weight still to be found is said so.
- */
-fun prescriptionBig(ex: forma.core.model.Exercise, p: forma.core.strength.Prescription): String = when {
-    ex.load == LoadKind.TIMED -> "${p.sets}×${p.reps}\u00A0с"
-    p.weight == null -> "Вес подберём"
-    else -> "${p.sets}×${p.reps} · " + Ru.glue(Texts.load(ex, p.weight!!))
+/** Where to stop: «Стоп, когда можешь ещё 2.»; nothing for a hold ([timed]). The last set has its own ([lastSetRule]). */
+internal fun prescriptionRest(p: forma.core.strength.Prescription, timed: Boolean): String = when {
+    timed -> ""
+    p.rir <= 0 -> "До отказа."
+    else -> "Стоп, когда можешь ещё\u00A0${p.rir}."
 }
 
 /**
- * Where to stop: «Стоп, когда можешь ещё 2.»; how many sets only while the figure over it is not there yet. The last set's own rule (a «+» set: on past the
- * reps, stop with [forma.core.strength.Prescription.topRir] left) is said once, in the panel above that set's label
- * ([lastSetRule]). 23 November: the line said «в последнем сколько сможешь» — read in the gym as «to failure» — while the
- * hint under the sets said «Остановись, когда сможешь ещё 2».
- */
-fun prescriptionRest(ex: forma.core.model.Exercise, p: forma.core.strength.Prescription): String {
-    return when {
-        ex.load == LoadKind.TIMED -> ""
-        p.weight == null -> "${p.sets} ${Ru.plural(p.sets, "подход", "подхода", "подходов")}."
-        p.calibrate -> ""
-        p.rir <= 0 -> "До отказа."
-        else -> "Стоп, когда можешь ещё\u00A0${p.rir}."
-    }
-}
-
-/**
- * The last («+») set's rule, said once: «Последний подход: 8 или больше. Стоп, когда можешь ещё 1.» Two left only on
- * legs with a hard run within two days, so «Скоро тяжёлый бег.» then is true.
+ * The last («+») set's rule in place of the usual one: «8 раз или больше. Стоп, когда можешь ещё 1.» Two left only on
+ * legs with a hard run within two days, so «Скоро тяжёлый бег» then is true.
  */
 fun lastSetRule(p: forma.core.strength.Prescription): String =
-    "Последний подход: ${p.reps} или больше. Стоп, когда можешь ещё\u00A0${p.topRir}." +
+    "${p.reps}\u00A0${Ru.plural(p.reps, "раз", "раза", "раз")} или больше. Стоп, когда можешь ещё\u00A0${p.topRir}." +
         if (p.topRir >= 2) " Побереги ноги, скоро тяжёлый бег." else ""
 
-/** An exercise's name inside a sentence: «Дальше жим штанги лёжа.» A name that starts with capitals («EZ-…») stays. */
+/** An exercise's name inside a sentence: «подтягивания, жим в тренажёре». A name that starts with capitals («EZ-…») stays. */
 internal fun inSentence(name: String): String =
     if (name.length > 1 && name[1].isLowerCase()) name.replaceFirstChar { it.lowercase() } else name

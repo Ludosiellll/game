@@ -27,6 +27,7 @@ import forma.app.ui.LocalRepo
 import forma.app.ui.Screen
 import forma.app.ui.components.FCard
 import forma.app.ui.components.Fold
+import forma.app.ui.components.gymLine
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.NumText
@@ -204,7 +205,7 @@ private fun NotOnItsDayCard(
         }
         SectionLabel("Пропущено", color = F.c.bad)
         when {
-            canCatchUp && choice != null && today != null -> LegsOwedChoice(choice, title, today, onPick)
+            canCatchUp && choice != null && today != null -> LegsOwedChoice(choice, title, today, gymLine(p, s.templateId), onPick)
             canCatchUp && easy -> {
                 Text("Сегодня эту пробежку можно сделать только лёгким бегом, засчитается за этот день.", style = T.secondary(14.sp))
                 forma.app.ui.components.PrimaryButton("Лёгкий бег сегодня", onToday, Modifier.fillMaxWidth(), color = color, textColor = F.c.onData)

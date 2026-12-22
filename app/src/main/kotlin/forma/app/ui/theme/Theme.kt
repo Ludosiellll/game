@@ -110,6 +110,8 @@ fun numText(s: String, base: TextStyle): AnnotatedString {
     val unit = SpanStyle(fontFamily = F.type.text, fontWeight = FontWeight.SemiBold, fontSize = maxOf(0.62f, minOf(1f, 12f / size)).em)
     val sep = SpanStyle(fontFamily = F.type.text, fontWeight = FontWeight.Medium, fontSize = 0.8.em)
     // Words without numbers ("Без зала", "вес подбираем") are plain text at full size.
+    // Small figures in the face of the text around them need no parts: «3×7 · 75 кг» in one size reads as one figure.
+    if (F.look.lines != null && size <= 20f) return AnnotatedString(s)
     if (s.none { it.isDigit() }) return buildAnnotatedString { withStyle(SpanStyle(fontFamily = F.type.text)) { append(s) } }
     return buildAnnotatedString {
         for ((i, ch) in s.withIndex()) {

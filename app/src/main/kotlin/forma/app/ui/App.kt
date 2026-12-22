@@ -36,6 +36,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -213,8 +214,10 @@ private fun ScreenFor(screen: Screen) {
 
 @Composable
 private fun BottomBar(nav: Navigator) {
-    Column(Modifier.fillMaxWidth().background(if (F.type.capsTitles) F.c.text else F.c.bg).navigationBarsPadding()) {
-        if (!F.type.capsTitles) Hairline()
+    val route = F.look.lines != null
+    // «Маршрут»: a darker bar of its own, no line over it.
+    Column(Modifier.fillMaxWidth().background(if (F.type.capsTitles) F.c.text else if (route) lerp(F.c.bg, androidx.compose.ui.graphics.Color.Black, 0.32f) else F.c.bg).navigationBarsPadding()) {
+        if (!F.type.capsTitles && !route) Hairline()
         Row(Modifier.fillMaxWidth().height(if (F.type.capsTitles) 60.dp else 72.dp)) {
             TabItem("Сегодня", Ic.home, nav.current == Screen.Today) { nav.tab(Screen.Today) }
             TabItem("План", Ic.calendar, nav.current == Screen.Plan) { nav.tab(Screen.Plan) }

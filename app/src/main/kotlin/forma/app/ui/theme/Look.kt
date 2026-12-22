@@ -3,6 +3,7 @@ package forma.app.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -62,9 +63,52 @@ data class Typo(
     val mega: Boolean = false,
 )
 
-/** One design direction from the design board: palette, shapes and type. */
+/**
+ * The paint of a session, as a metro line has its own: [fill], what is written on it ([ink]) and on a button of the ink
+ * ([onInk]). A line of a pale fill has dark ink. [control]: the ground of its controls where a shade would not do.
+ */
 @Immutable
-data class Look(val id: String, val name: String, val note: String, val palette: Palette, val shape: Shape, val typo: Typo)
+data class LinePaint(val fill: Color, val ink: Color, val onInk: Color = fill, private val control: Color? = null) {
+    /** Words that may stand back: still read at 4.5:1 on [fill]. */
+    val soft: Color get() = ink.copy(alpha = if (pale) 0.78f else 0.9f)
+    /** The ground of a control on the line: a shade of the line itself. */
+    val shade: Color get() = control ?: Color.Black.copy(alpha = if (pale) 0.09f else 0.2f)
+    private val pale: Boolean get() = ink.luminance() < 0.5f
+}
+
+/** The lines of a look: one for each gym session of the plan, in the order they are given out, and one for running. */
+@Immutable
+data class Lines(val blue: LinePaint, val yellow: LinePaint, val green: LinePaint, val more: List<LinePaint>, val run: LinePaint)
+
+/** One design direction: palette, shapes and type; [lines]: the sessions' own colours, else the gym's and the run's two. */
+@Immutable
+data class Look(val id: String, val name: String, val note: String, val palette: Palette, val shape: Shape, val typo: Typo, val lines: Lines? = null) {
+    val run: LinePaint get() = lines?.run ?: paint(palette.endurance)
+
+    /**
+     * The line of the gym session [id] among [ids], the sessions of the plan. The first upper-body day is blue, the
+     * second yellow, legs green (the picture Denis chose on 22 December); a colour already given goes to no other session.
+     */
+    fun gym(id: String?, ids: List<String>): LinePaint {
+        val l = lines ?: return paint(palette.strength)
+        fun own(x: String) = when {
+            x.startsWith("lower") || x.startsWith("legs") -> l.green
+            x.endsWith("_b") -> l.yellow
+            else -> l.blue
+        }
+        val all = listOf(l.blue, l.yellow, l.green) + l.more
+        val given = LinkedHashMap<String, LinePaint>()
+        ids.forEach { x -> given[x] = own(x).takeIf { it !in given.values } ?: all.firstOrNull { it !in given.values } ?: all[given.size % all.size] }
+        return given[id] ?: id?.let(::own) ?: l.blue
+    }
+
+    private fun paint(fill: Color): LinePaint {
+        val white = Color(0xFFFFFFFF)
+        val black = Color(0xFF17181A)
+        fun contrast(a: Color, b: Color) = (maxOf(a.luminance(), b.luminance()) + 0.05f) / (minOf(a.luminance(), b.luminance()) + 0.05f)
+        return if (contrast(fill, black) >= contrast(fill, white)) LinePaint(fill, black, white) else LinePaint(fill, white)
+    }
+}
 
 object Looks {
     /** А · Карбон: near-black, lime for the gym, cyan for running, monospaced instrument digits. */
@@ -157,21 +201,41 @@ object Looks {
         Typo(Fonts.interDisplay, FontWeight.Black, Fonts.inter, Fonts.inter, FontWeight.ExtraBold, capsLabels = false, capsTitles = false, bigNumberScale = 1.1f, mega = true),
     )
 
-    val all = listOf(minimalDark, minimal, carbon, light, poster, tone)
+    /**
+     * Маршрут (Denis, 22 December, of three pictures): a session is a metro line of its own colour, its exercises are
+     * stops, the one going on is opened in its place. Neutral ground, colour only where a session is.
+     */
+    val route = Look(
+        "route", "Маршрут", "Тёмный. У каждой тренировки свой цвет, упражнения как остановки",
+        Palette(
+            bg = Color(0xFF1A1D21), surface = Color(0xFF24282D), surface2 = Color(0xFF2A2E34), line = Color(0xFF3A3F46),
+            text = Color(0xFFF5F6F7), text2 = Color(0xFFB4BAC2), text3 = Color(0xFF9AA0A8),
+            accent = Color(0xFFF5F6F7), onAccent = Color(0xFF17181A),
+            strength = Color(0xFFFFCB05), endurance = Color(0xFFF26B62), load = Color(0xFF9AA0A8), onData = Color(0xFF17181A),
+            good = Color(0xFF4CD787), warn = Color(0xFFF2B84B), bad = Color(0xFFFF8F5A), dark = true,
+        ),
+        Shape(radius = 18.dp, radiusSmall = 14.dp, border = 0.dp, pill = false, flat = true),
+        Typo(Fonts.golos, FontWeight.ExtraBold, Fonts.golos, Fonts.golos, FontWeight.ExtraBold, capsLabels = false, capsTitles = false, bigNumberScale = 1.1f),
+        Color(0xFFFFFFFF).let { white ->
+            Lines(
+                blue = LinePaint(Color(0xFF1F62D0), white),
+                yellow = LinePaint(Color(0xFFFFCB05), Color(0xFF17181A), white),
+                green = LinePaint(Color(0xFF0B7F45), white),
+                more = listOf(LinePaint(Color(0xFF8A4FD0), white), LinePaint(Color(0xFF007C86), white), LinePaint(Color(0xFF8F5B2E), white)),
+                run = LinePaint(Color(0xFFD0312D), white),
+            )
+        },
+    )
+
+    val all = listOf(route, minimalDark, minimal, carbon, light, poster, tone)
     fun byId(id: String?) = all.firstOrNull { it.id == id } ?: carbon
 
-    /** The newest of the looks the app has moved everyone to: 1 — «Минимализм» (30.10), 2 — its dark one (Denis, 31.10). */
-    const val DESIGN_VERSION = 2
+    /** The newest of the looks the app has moved everyone to: 1 — «Минимализм» (30.10), 2 — its dark one (31.10), 3 — «Маршрут» (22.12). */
+    const val DESIGN_VERSION = 3
 
-    /**
-     * The look an install starts this version with, once: the dark «Минимализм». The white one, given by the move before,
-     * turns dark too; another look picked by hand after that stays.
-     */
-    fun moved(s: forma.app.data.Settings): forma.app.data.Settings = when {
-        s.designVersion >= DESIGN_VERSION -> s
-        s.designVersion < 1 || s.look == minimal.id -> s.copy(look = minimalDark.id, designVersion = DESIGN_VERSION)
-        else -> s.copy(designVersion = DESIGN_VERSION)
-    }
+    /** The look an install starts this version with, once: «Маршрут», whatever it had; one picked by hand after that stays. */
+    fun moved(s: forma.app.data.Settings): forma.app.data.Settings =
+        if (s.designVersion >= DESIGN_VERSION) s else s.copy(look = route.id, designVersion = DESIGN_VERSION)
 }
 
 val LocalLook = staticCompositionLocalOf { Looks.carbon }
