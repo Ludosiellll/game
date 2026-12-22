@@ -116,7 +116,7 @@ fun DayScreen(date: LocalDate) {
         }
         // The day the moved hard run is run on: it goes first, before the day's own sessions.
         if (mv != null && mv.to == date.toEpochDay() && !paused) {
-            MovedRunCard(LocalDate.ofEpochDay(mv.from), away = false, isToday = date == today, gym = sessions.any { it.kind == SessionKind.LIFT }, onClick = null)
+            MovedRunSlab(LocalDate.ofEpochDay(mv.from), date, gym = sessions.any { it.kind == SessionKind.LIFT }, light = false, onStart = null)
         }
         // What each session of the day is for, gathered for the one «Почему так» under them.
         val whys = remember(date) { androidx.compose.runtime.mutableStateMapOf<PlannedSession, DayWhy>() }
@@ -130,7 +130,7 @@ fun DayScreen(date: LocalDate) {
             val awayTo = mv?.to?.takeIf { movedAway && s.kind == SessionKind.RUN_QUALITY && done == null && later == null }
             val offered = missed && catchUp?.let { it.session == s && it.plannedOn == date.dayOfWeek.value && monday.plusDays(6) >= today } == true
             when {
-                awayTo != null -> MovedRunCard(LocalDate.ofEpochDay(awayTo), away = true, isToday = date == today, gym = false, onClick = null)
+                awayTo != null -> MovedAwayCard(LocalDate.ofEpochDay(awayTo), isToday = date == today, onBack = null)
                 later != null || missed -> NotOnItsDayCard(
                     s, p, later,
                     // Only this week's: catch-up does not reach back into the weeks before.

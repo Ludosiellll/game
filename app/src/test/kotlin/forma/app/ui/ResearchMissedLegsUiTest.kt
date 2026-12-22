@@ -186,10 +186,15 @@ class ResearchMissedLegsUiTest {
         show(repo) { TodayScreen() }
         waitFor("Перед залом, засчитается за понедельник")
         assertTrue(has("Начать"), "the moved run starts from its card")
+        // The run itself is on its card as any other day's: its parts, not a name and a button; how the person feels is asked first.
+        assertTrue(has("Разминка") && has("Заминка"), "the moved run shows its parts")
+        fun top(text: String) = compose.onAllNodesWithText(text, substring = true)[0].fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top("Так себе") < top("Перед залом"), "how the person feels comes before the run it can make easy")
         // The plan's week says it on both days, not «Пропущено» on Monday.
         show(repo) { PlanScreen() }
         waitFor("Перенесено на вт")
-        assertTrue(has("Тяжёлый бег"), "Tuesday has the moved run")
+        val run = runBlocking { repo.runFor(SessionKind.RUN_QUALITY, sunday.plusDays(2)) }
+        assertTrue(has(run.title.substringBefore(" · ")), "Tuesday has the moved run, by its name")
         assertTrue(!has("Пропущено"), "a moved run is not missed")
     }
 }

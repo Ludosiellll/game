@@ -214,6 +214,23 @@ fun HowDialog(item: LiftItem, ex: Exercise, onDismiss: () -> Unit) {
     )
 }
 
+/** The reserve of the last set of an exercise already left behind, one tap to answer. */
+@Composable
+fun RateDialog(name: String, set: String, onDismiss: () -> Unit, onRate: (Int) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = F.c.surface,
+        title = { Text(name, style = T.title(20.sp)) },
+        text = {
+            Column {
+                NumText(set, style = T.number(18.sp))
+                RateLast(darkCard, onRate)
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text("Закрыть", style = T.body(15.sp)) } },
+    )
+}
+
 /** The sets done of one exercise, each a tap from being put right. */
 @Composable
 fun SetsDialog(name: String, ex: Exercise, sets: List<SetEntity>, onDismiss: () -> Unit, onPick: (SetEntity) -> Unit) {

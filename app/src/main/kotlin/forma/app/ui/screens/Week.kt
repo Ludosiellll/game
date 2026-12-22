@@ -89,7 +89,9 @@ internal fun WeekRows(p: Program, monday: LocalDate, today: LocalDate, items: Li
                 fun runWords(w: forma.core.run.RunWorkout) = if (w.type == RunType.EASY || w.type == RunType.RUN_WALK) "${w.totalSeconds / 60}\u00A0мин" else runName(w)
                 // The hard run brought here from the day before goes first, as on the day's own screen.
                 if (moved != null && !paused && moved.to == d.toEpochDay()) {
-                    out += Capsule("Тяжёлый бег", null, "Тяжёлый бег", repo.runFor(SessionKind.RUN_QUALITY, d).totalSeconds / 60)
+                    // By what it is, as any other run of the week.
+                    val w = repo.runFor(SessionKind.RUN_QUALITY, d)
+                    out += Capsule(runName(w), null, runWords(w), w.totalSeconds / 60)
                 }
                 val sessions = if (paused) emptyList() else p.on(d, swaps)
                 val order = if (sessions.size > 1) repo.dayOrder(d) else null

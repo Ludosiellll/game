@@ -134,12 +134,6 @@ data class DayItem(
             return done.filter { it in lifts || it in runs }
         }
 
-    /** The day without its planned session number [i]; what is done of the others stays with them. */
-    fun without(i: Int): DayItem {
-        fun Map<Int, WorkoutEntity>.closeUp() = filterKeys { it != i }.mapKeys { (k, _) -> if (k > i) k - 1 else k }
-        return copy(planned = planned.filterIndexed { k, _ -> k != i }, doneLater = doneLater.closeUp(), onDay = onDay?.closeUp())
-    }
-
     /** Planned and not done, on a day already over. */
     fun missed(today: LocalDate): List<PlannedSession> = if (date.isBefore(today)) planned.filter { !isDone(it) } else emptyList()
 }

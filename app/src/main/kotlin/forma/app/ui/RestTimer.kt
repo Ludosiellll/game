@@ -107,7 +107,7 @@ object RestTimer {
     fun start(context: Context, workoutId: Long, ms: Long, beep: Boolean, vibrate: Boolean) =
         set(context, Rest(workoutId, clock() + ms, ms, beep, vibrate))
 
-    /** ±15 s from the rest bar or the notification; more time also makes the ring longer. After the end, from now. */
+    /** +30 s from the rest's card, +15 s from the notification; more time also makes the ring longer. After the end, from now. */
     fun adjust(context: Context, deltaMs: Long, beep: Boolean, vibrate: Boolean) {
         val r = _rest.value ?: return
         val now = clock()

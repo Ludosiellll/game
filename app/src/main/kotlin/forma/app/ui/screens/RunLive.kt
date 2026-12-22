@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -43,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -229,6 +229,11 @@ fun RunActiveScreen() {
                     }
                     Buttons(u, locked, line)
                 }
+                // No room for a stop (a small phone): the next part in words at least.
+                if (under == 0 && runAheadMost(w) > 0) Text(
+                    ahead.firstOrNull()?.let { (name, value) -> "Дальше: " + listOfNotNull(name, value).joinToString(", ") }.orEmpty(),
+                    style = T.secondary(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+                )
                 Column(Modifier.height(StopHeight * under)) {
                     ahead.take(under).forEachIndexed { i, (name, value) ->
                         Stop(
@@ -257,13 +262,17 @@ private fun RunHead(u: RunUi, locked: Boolean, onLock: () -> Unit) {
     val w = u.workout
     val lapM = w.lapMeters
     val far = when {
-        lapM != null && !u.gps -> if (u.laps == 0) null else "${u.laps}\u00A0${Ru.plural(u.laps, "круг", "круга", "кругов")}"
+        // On a stadium by the laps pressed, GPS on or off: that is how far it is there.
+        lapM != null && u.laps > 0 -> "${u.laps}\u00A0${Ru.plural(u.laps, "круг", "круга", "кругов")}"
+        lapM != null && !u.gps -> null
         // Without GPS the steps may give the distance (the stride learnt on earlier runs): roughly, said so.
         !u.gps && u.distanceM > 0 -> "${Ru.km2(u.distanceM)}\u00A0км по шагам"
         u.gps -> "${Ru.km2(u.distanceM)}\u00A0км"
         else -> null
     }
-    val passed = listOfNotNull(Ru.clock(u.elapsedSec).takeIf { !w.isOpenEnded }, far).joinToString(" · ")
+    // How long the whole run is; not of a race, which lasts as long as it is run.
+    val whole = if (u.timeline.finished || w.testMeters != null) "" else " из ${Ru.clock(w.totalSeconds)}"
+    val passed = listOfNotNull((Ru.clock(u.elapsedSec) + whole).takeIf { !w.isOpenEnded }, far).joinToString(" · ")
     val acc = u.gpsAccuracy
     val signal = when {
         !u.gps && lapM == null -> "Без GPS"
@@ -274,17 +283,15 @@ private fun RunHead(u: RunUi, locked: Boolean, onLock: () -> Unit) {
         acc > 15 -> "GPS: слабый сигнал, ${acc.roundToInt()}\u00A0м"
         else -> null
     }
-    val tight = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 340
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
         Column(Modifier.weight(1f)) {
             BasicText(
                 if (w.isOpenEnded) "Свободный бег" else runName(w), style = T.title(22.sp), maxLines = 1,
                 autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 22.sp, stepSize = 0.5.sp),
             )
-            if (tight && passed.isNotEmpty()) Text(passed, style = T.secondary(15.sp))
+            if (passed.isNotEmpty()) Text(passed, style = T.secondary(15.sp))
             if (signal != null) Text(signal, style = T.secondary(15.sp))
         }
-        if (!tight && passed.isNotEmpty()) Text(passed, style = T.secondary(15.sp))
         RoundIcon(
             Ic.lock, if (locked) "Разблокировать экран" else "Заблокировать экран", onLock, size = 46.dp,
             fill = if (locked) F.c.text else null, tint = if (locked) F.c.bg else F.c.text,
@@ -310,6 +317,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.PartNow(u: RunUi, at:
     val byLap = lapM != null && repNo != null && lapsInRep != null && !race && !u.waiting && u.lapClock != null
     fun lap(p: forma.core.run.PaceRange) = Ru.lapRange(Track.lapSec(p.fast.toDouble(), lapM!!), Track.lapSec(p.slow.toDouble(), lapM))
 
+    val lapNow = if (repNo != null && last?.rep == repNo && !last.closesRep) last.number + 1 else 1
     val stride = if (u.waiting) null else RunTimeline.stride(w, tl.totalElapsed)
     val name = when {
         w.isOpenEnded -> null
@@ -327,7 +335,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.PartNow(u: RunUi, at:
             else -> "Трусца. Ускорение ${stride.n} из ${stride.of} через ${stride.left}\u00A0с."
         }
         u.waiting -> CoachText.startWhere(w, at) + "."
-        race -> "На финише нажми «Круг»."
+        // A race: the lap to hold, and on the last one, run on what is left, how it ends. On the road nothing is pressed.
+        race && lapM != null && (target == null || lapNow >= (lapsInRep ?: 1)) -> "На финише нажми «Круг»."
         over -> "Закончи, когда хватит."
         target == null -> null
         lapM == null -> if (seg?.kind == SegmentKind.WORK || w.isOpenEnded) "Темп ${Ru.pace(target.fast.toDouble())}–${Ru.pace(target.slow.toDouble())}\u00A0мин/\u2060км" else "Не быстрее ${Ru.pace(target.fast.toDouble())}\u00A0мин/\u2060км"
@@ -347,14 +356,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.PartNow(u: RunUi, at:
     }
     // Already huge: a large system font does not make it bigger, it would only push the rest off the screen.
     val size = ((if (fills) 116 else 56) / LocalDensity.current.fontScale).sp
-    val lapNow = if (repNo != null && last?.rep == repNo && !last.closesRep) last.number + 1 else 1
     val under = when {
         u.autoPaused -> "Автопауза. Побежишь, время пойдёт само."
         u.state == RunTracker.State.PAUSED -> "На паузе"
         u.waiting -> if (seg?.pace != null && lapM != null) (if (clock.contains(':')) "за круг" else "секунд за круг") else null
         over -> "Сверх плана ${Ru.clock(u.overSec)}"
-        w.isOpenEnded || race -> null
-        byLap -> if (lapsInRep!! > 1) "Круг ${minOf(lapNow, lapsInRep)} из $lapsInRep" else null
+        w.isOpenEnded -> null
+        race || byLap -> if (lapM != null && lapsInRep != null && lapsInRep > 1) "Круг ${minOf(lapNow, lapsInRep)} из $lapsInRep" else null
         else -> "осталось"
     }
     Column(if (fills) Modifier.weight(1f) else Modifier, verticalArrangement = Arrangement.Center) {

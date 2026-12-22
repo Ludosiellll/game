@@ -199,4 +199,35 @@ class SetHintAtOnceUiTest {
         val next = asRated(repo, item, listOf(DoneSet(p.weight!!, p.reps, 5)))
         assertTrue(texts("${Ru.kg(next.weight)}\u00A0кг").isNotEmpty() || texts("${Ru.kg(next.weight)} кг").isNotEmpty(), "the next set follows the rating: ${Ru.kg(next.weight)}: ${texts("кг")}")
     }
+
+    /** With the rest's timer off no card asks after the last set of an exercise: the next exercise's card does, by name. */
+    @Test fun withNoRestTimerTheSetOfTheExerciseBeforeIsStillAskedAbout() {
+        val repo = gymRepo("set-hint-no-timer")
+        val id = start(repo)
+        val item = first(repo, id)
+        noTimer(repo, id)
+        repeat(item.prescription.sets) {
+            // A second press right after the first is taken for a slip.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2))
+            compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
+            settle()
+        }
+        val last = setsOf(repo, id).maxBy { it.doneAt }
+        assertEquals(item.position to null, last.position to last.rir)
+        compose.onNode(hasText("Отметь запас: ${item.name}")).performScrollTo().performClick()
+        settle()
+        compose.onNode(hasText("3") and isSelectable() and hasAnyAncestor(hasTestTag("rate-last"))).performClick()
+        settle()
+        assertEquals(3, setsOf(repo, id).first { it.id == last.id }.rir)
+        assertTrue(texts("Отметь запас: ").isEmpty(), "asked once")
+    }
+
+    private fun noTimer(repo: TrainingRepository, id: Long) {
+        compose.setContent {
+            CompositionLocalProvider(LocalRepo provides repo, LocalNav provides Navigator(Screen.Today), LocalSettings provides Settings(autoRest = false)) {
+                FormaTheme(Looks.byId("carbon")) { Box(Modifier.fillMaxSize().background(F.c.bg)) { WorkoutScreen(id) } }
+            }
+        }
+        settle()
+    }
 }

@@ -343,6 +343,8 @@ fun WorkoutScreen(workoutId: Long) {
     var noting by remember { mutableStateOf(false) }
     var how by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
+    // A set of another exercise whose reserve is asked for.
+    var asking by remember { mutableStateOf<SetEntity?>(null) }
     // During the rest: its card put aside to see the set (another exercise, the plates); the rest goes on.
     var peek by rememberSaveable { mutableStateOf(false) }
     // A stop of the line opened by the person: a done one stays open for a set more.
@@ -608,7 +610,7 @@ fun WorkoutScreen(workoutId: Long) {
                             val u = undo
                             when {
                                 u != null && fresh -> CardLink(if (u.deleted != null) "Вернуть подход" else "Отменить подход", line) { takeBack(u) }
-                                rest != null -> RestLeft({ rest.endAt - now }, line) { if (!restOver) peek = false }
+                                rest != null -> RestLeft({ rest.endAt - now }, line) { if (restOver) forma.app.ui.RestTimer.stop() else peek = false }
                             }
                         },
                     )
@@ -618,7 +620,9 @@ fun WorkoutScreen(workoutId: Long) {
                             p.attempts.orEmpty().joinToString(", потом ") { Texts.weight(ex, it) } +
                             ". Между попытками 3–5\u00A0минут, со страховкой. Отмечай только удачную. Если попытка пошла тяжело или не вышла, на этом всё."
                         n >= planned -> ""
-                        p.phase == forma.core.strength.Phase.TAPER -> "Скоро проверка максимума. Подходов вдвое меньше, вес тот же."
+                        // Why it is short, said before its first set; where to stop, at every one.
+                        p.phase == forma.core.strength.Phase.TAPER ->
+                            (if (mine.isEmpty()) "Скоро проверка максимума. Подходов вдвое меньше, вес тот же. " else "") + prescriptionRest(p, timed)
                         p.calibrate -> (if (mine.isEmpty()) Texts.startWith(ex, inp.weight) + ". " else "") + "Стоп, когда можешь ещё\u00A0${p.rir}, но не больше 15\u00A0раз."
                         plusSet -> lastSetRule(p)
                         else -> prescriptionRest(p, timed)
@@ -626,9 +630,14 @@ fun WorkoutScreen(workoutId: Long) {
                     if (rule.isNotEmpty()) Text(Ru.glue(rule), style = T.body(16.sp).copy(color = line.ink))
                     Spacer(Modifier.height(4.dp))
                     val last = lastReport
+                    // The last set of the exercise before, left unrated: with no rest's card (its timer off, or the rest
+                    // over) nothing else would ask of it.
+                    if (unrated != null && unrated !in mine) plan.items.firstOrNull { it.position == unrated.position }?.let { b ->
+                        CardRow("Отметь запас: ${b.name}", setsLine(exerciseOf(b.exerciseId, stored, b), listOf(unrated.weight to unrated.reps)), line, "Отметить запас") { asking = unrated }
+                    }
                     when {
                         mine.isNotEmpty() -> CardRow(if (unrated != null && unrated in mine) "Отметь запас" else "Сделано", setsLine(ex, mine.map { it.weight to it.reps }), line, "Исправить подход") {
-                            if (mine.size == 1) editing = mine.first() else picking = true
+                            if (unrated != null && unrated in mine) editing = unrated else if (mine.size == 1) editing = mine.first() else picking = true
                         }
                         // Each weight with the sets done at it, as the summary writes them. A lighter session says so, or «72,5»
                         // next to today's «82,5» reads as +10 kg at once.
@@ -845,6 +854,11 @@ fun WorkoutScreen(workoutId: Long) {
             },
         )
     }
+    asking?.let { s ->
+        plan.items.firstOrNull { it.position == s.position }?.let { b ->
+            RateDialog(b.name, setsLine(exerciseOf(b.exerciseId, stored, b), listOf(s.weight to s.reps)), { asking = null }) { v -> asking = null; rate(s, v) }
+        }
+    }
     if (picking) SetsDialog(item.name, ex, mine, { picking = false }) { picking = false; editing = it }
     if (how) HowDialog(item, ex) { how = false }
     if (typing) {
@@ -921,7 +935,7 @@ private fun CardLink(text: String, paint: LinePaint, onClick: () -> Unit) = Text
     modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
 )
 
-/** The rest on the set's card: how much is left (a tap goes back to it), then how long it has run over, said and not warned about. */
+/** The rest on the set's card: how much is left (a tap goes back to it), then how long it has run over, said and not warned about (a tap puts it away). */
 @Composable
 private fun RestLeft(leftMs: () -> Long, paint: LinePaint, onClick: () -> Unit) {
     val left = leftMs()

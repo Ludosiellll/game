@@ -54,6 +54,10 @@ import forma.core.model.RunGoal
 import forma.core.model.RunLevel
 import forma.core.plan.SessionKind
 import forma.core.run.RunExplain
+import forma.core.run.RunPlan
+import forma.core.run.Track
+import forma.core.text.Ru
+import forma.core.run.RunState
 import forma.core.run.RunTracker
 import forma.core.run.PaceRange
 import forma.core.run.RunType
@@ -220,6 +224,59 @@ class RunFieldUiTest {
         assertTrue(texts("км по шагам").isNotEmpty())
         // A road run: the headset's button is the music's.
         assertTrue(texts("кнопкой на наушниках").isEmpty())
+    }
+
+    /** 22 December, the new look: a race said only «На финише нажми «Круг»», its lap to hold and the laps so far were gone. */
+    @Test fun aRaceOnTheStadiumKeepsItsLapAndCountsTheLaps() {
+        val race = RunPlan.goalTest(RunState(), RunGoal(1500, 330), 205)
+        val t = RunTracker(race)
+        t.start(0)
+        val warm = race.segments[0].seconds * 1000L
+        t.press(warm)
+        t.lap(warm + 48_000)
+        t.lap(warm + 96_000)
+        RunSession.tracker = t
+        // GPS on, as a stadium run starts by default: how far it is there is still told in laps.
+        RunSession.gpsEnabled = true
+        RunSession.publish(warm + 110_000)
+        show(repo("ui-field-race")) { RunActiveScreen() }
+        val pace = race.segments[1].pace!!
+        val lap = Ru.lapRange(Track.lapSec(pace.fast.toDouble(), 205), Track.lapSec(pace.slow.toDouble(), 205))
+        assertTrue(texts("Круг за").any { Ru.glue(lap) in Ru.glue(it) }, "the lap to hold, $lap: ${texts("Круг")}")
+        assertTrue(texts("Круг 3 из ${ceil(race.segments[1].laps!!).toInt()}").isNotEmpty(), "which lap it is: ${texts("Круг")}")
+        assertTrue(texts("3\u00A0круга").isNotEmpty() || texts("2\u00A0круга").isNotEmpty(), "the laps so far with GPS on: ${texts("круг")}")
+        assertTrue(texts("На финише").isEmpty(), "how it ends is for the last lap")
+        val laps = ceil(race.segments[1].laps!!).toInt()
+        for (k in 3 until laps) t.lap(warm + 48_000L * k)
+        RunSession.publish(warm + 48_000L * (laps - 1) + 5_000)
+        settle()
+        assertTrue(texts("На финише нажми «Круг»").isNotEmpty(), "the last lap: ${texts("Круг")}")
+    }
+
+    /** On the road the large button is «Пауза»: nothing there says to press «Круг», and the pace to hold stays. */
+    @Test fun aRaceOnTheRoadTellsThePaceNotAButtonThatIsNotThere() {
+        val race = RunPlan.goalTest(RunState(), RunGoal(1500, 330), null)
+        val t = RunTracker(race)
+        t.start(0)
+        RunSession.tracker = t
+        RunSession.gpsEnabled = false
+        RunSession.publish(race.segments[0].seconds * 1000L + 20_000)
+        show(repo("ui-field-race-road")) { RunActiveScreen() }
+        assertTrue(texts("Круг").isEmpty(), "no «Круг» on the road: ${texts("Круг")}")
+        assertTrue(texts("Темп ").isNotEmpty(), "the pace to hold")
+    }
+
+    /** How long the whole run is stands by how long it has gone. */
+    @Test fun aPlannedRunSaysHowLongItIs() {
+        val repo = repo("ui-field-whole")
+        val easy = runBlocking { repo.runFor(SessionKind.RUN_EASY, repo.today()) }
+        val t = RunTracker(easy)
+        t.start(0)
+        RunSession.tracker = t
+        RunSession.gpsEnabled = false
+        RunSession.publish(60_000)
+        show(repo) { RunActiveScreen() }
+        assertTrue(texts("1:00 из ${Ru.clock(easy.totalSeconds)}").isNotEmpty(), "${texts("из")}")
     }
 
     @Test fun onTheStadiumTheHeadsetButtonIsSaid() {

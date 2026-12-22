@@ -1,12 +1,8 @@
 package forma.app.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -24,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,7 +33,6 @@ import forma.app.ui.LocalNav
 import forma.app.ui.LocalRepo
 import forma.app.ui.Screen
 import forma.app.ui.components.FitTitle
-import forma.app.ui.components.BarChart
 import forma.app.ui.components.FCard
 import forma.app.ui.components.Fold
 import forma.app.ui.components.GhostButton
@@ -46,17 +40,13 @@ import forma.app.ui.components.Hairline
 import forma.app.ui.components.LineChart
 import forma.app.ui.components.RangeBar
 import forma.app.ui.components.Section
-import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.Tone
 import forma.app.ui.components.TrendChart
 import forma.app.ui.components.WeekBars
 import forma.app.ui.components.Series
-import forma.app.ui.components.Sparkline
-import forma.app.ui.components.StatTile
 import forma.app.ui.components.NumText
 import forma.app.ui.theme.F
 import forma.app.ui.theme.T
-import forma.app.ui.theme.labelText
 import forma.app.ui.theme.titleText
 import forma.core.analytics.Point
 import forma.core.analytics.SetRow
@@ -75,9 +65,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** The section Progress brings into view next, asked for by a tile of the main screen (2: load); taken once. */
-internal var progressTabRequest: Int? = null
-
 /** The window every chart here covers. */
 private const val WEEKS = 8
 
@@ -92,7 +79,7 @@ private const val WEEKS = 8
 @Composable
 fun ProgressScreen(initialTab: Int = 0) {
     val repo = LocalRepo.current
-    val section = remember { progressTabRequest?.also { progressTabRequest = null } ?: initialTab }
+    val section = remember { initialTab }
     val today = forma.app.ui.rememberToday(repo)
     val from = today.minusWeeks(WEEKS.toLong()).toEpochDay()
     val workouts by remember { repo.db.workouts().observeHistory() }.collectAsState(initial = emptyList())

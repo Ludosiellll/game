@@ -62,6 +62,7 @@ import forma.core.plan.SessionKind
 import forma.core.plan.Templates
 import forma.core.run.RunPlan
 import forma.core.run.RunTracker
+import forma.core.run.RunType
 import forma.core.run.RunWorkout
 import forma.core.text.Ru
 import kotlinx.coroutines.launch
@@ -79,16 +80,12 @@ fun TodayScreen() {
     androidx.compose.runtime.LaunchedEffect(today) { repo.moveUnearnedLighterWeek(today) }
     val monday = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
     val program by repo.store.program.collectAsState(initial = null)
-    val runState by repo.store.runState.collectAsState(initial = null)
     val me = repo.store.profile.collectAsState(initial = null).value
-    val runGoal = me?.runGoal
     val liftState by repo.store.liftState.collectAsState(initial = LiftState())
     val week by remember(monday) { repo.weekFlow(monday) }.collectAsState(initial = emptyList())
     val active by remember { repo.db.workouts().observeActive() }.collectAsState(initial = null)
     val run by RunSession.ui.collectAsState()
     val loads by remember { repo.dailyLoads() }.collectAsState(initial = emptyMap())
-    val rows by remember { repo.setRows() }.collectAsState(initial = emptyList())
-    val bw by remember { repo.bodyWeightLookup() }.collectAsState(initial = { _: Long -> 75.0 })
     var pickTemplate by remember { mutableStateOf(false) }
     var askNotSick by remember { mutableStateOf(false) }
     // One start at a time, and never silently into an unfinished one of another session or another day.
@@ -104,7 +101,6 @@ fun TodayScreen() {
     val moved by produceState<forma.app.data.MovedRun?>(null, week, settings, today) { value = repo.movedRun(today) }
     // Being sick lately changes the day's sessions and the trial; «Снять отметку «Болею»» changes them back on this screen.
     val sick = repo.sickEnd(settings, today)
-    val trialOn by produceState<LocalDate?>(null, program, today, week, sick) { value = repo.trialDay(today) }
     // Back from being sick: the first runs easy, the first gym session lighter — said above the day's sessions.
     val afterSick by produceState<String?>(null, today, week, feel, settings) {
         val runs = repo.easyAfterSick(today)
@@ -201,12 +197,15 @@ fun TodayScreen() {
             CoachOwnRunCard(w, replaces = todays.any { it.isRun }) { nav.push(Screen.RunSetup(w, todays.firstOrNull { it.isRun }?.kind ?: SessionKind.RUN_EASY)) }
         }
         // The moved hard run: on its own day said so, with the way back; on the new day run first, counted for its own.
-        if (m != null && !repo.paused(settings, today) && feel != Feel.SICK) when (today.toEpochDay()) {
-            m.from -> MovedRunCard(LocalDate.ofEpochDay(m.to), away = true, isToday = true, gym = false) { scope.launch { repo.unmoveRun() } }
-            m.to -> MovedRunCard(LocalDate.ofEpochDay(m.from), away = false, isToday = true, gym = todays.any { it.kind == SessionKind.LIFT }) {
-                scope.launch { nav.push(Screen.RunSetup(repo.runFor(SessionKind.RUN_QUALITY, today, light = feel == Feel.LOW), SessionKind.RUN_QUALITY)) }
+        if (m?.from == today.toEpochDay() && !repo.paused(settings, today) && feel != Feel.SICK) {
+            MovedAwayCard(LocalDate.ofEpochDay(m.to), isToday = true) { scope.launch { repo.unmoveRun() } }
+        }
+        @Composable fun movedHere() {
+            if (m?.to == today.toEpochDay() && feel != Feel.SICK) {
+                MovedRunSlab(LocalDate.ofEpochDay(m.from), today, gym = todays.any { it.kind == SessionKind.LIFT }, light = feel == Feel.LOW) { w ->
+                    nav.push(Screen.RunSetup(w, SessionKind.RUN_QUALITY))
+                }
             }
-            else -> Unit
         }
         when {
             repo.paused(settings, today) -> {
@@ -224,10 +223,19 @@ fun TodayScreen() {
                 afterSick?.let { AfterSickNote(it) { askNotSick = true } }
                 // A rest day trained on anyway (a missed session caught up, or one extra): said as done, not as rest.
                 extra.forEach { w -> OffPlanCard(w, todayItem?.catchUps?.get(w.id)) }
-                NextSessions(today)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    movedHere()
+                    NextSessions(today)
+                }
             }
-            // A free day the moved hard run went to: its card above is the day, not a rest day.
-            todays.isEmpty() && m?.to == today.toEpochDay() -> afterSick?.let { AfterSickNote(it) { askNotSick = true } }
+            // A free day the moved hard run went to: that run is the day, not a rest day.
+            todays.isEmpty() && m?.to == today.toEpochDay() -> {
+                afterSick?.let { AfterSickNote(it) { askNotSick = true } }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    movedHere()
+                    NextSessions(today)
+                }
+            }
             todays.isEmpty() -> {
                 afterSick?.let { AfterSickNote(it) { askNotSick = true } }
                 RestCard(
@@ -272,6 +280,7 @@ fun TodayScreen() {
                 over.forEach { session(it) }
                 extra.forEach { w -> OffPlanCard(w, todayItem?.catchUps?.get(w.id)) }
                 if (feel != Feel.SICK) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    movedHere()
                     ahead.forEach { session(it) }
                     NextSessions(today)
                 }
@@ -433,7 +442,8 @@ private fun RunCard(
     // plan's own (the planned one, lighter for a bad day, entered by hand): it shows as it was run, for the plan has
     // moved on since — what it holds now is the next session.
     val other = doneAs != null && doneAs.templateId == forma.core.run.RunType.FREE.name
-    val workout by produceState<RunWorkout?>(null, s.kind, today, light, doneAs?.id, sick) {
+    val me by repo.store.profile.collectAsState(initial = null)
+    val workout by produceState<RunWorkout?>(null, s.kind, today, light, doneAs?.id, sick, me) {
         value = doneAs?.takeIf { !other }?.let { repo.runPlanOf(it.id) } ?: repo.runFor(s.kind, today, light)
     }
     val w = workout ?: return
@@ -543,29 +553,39 @@ internal fun LegsOwedChoice(c: CatchUp.Suggestion, title: String, today: LocalDa
     if (c.moveOk) LineButton("Тяжёлый бег $after", { onPick(true) }, line, Modifier.fillMaxWidth())
 }
 
+/** What day [on]'s hard run comes out as: after a break it is an easy one ([forma.app.data.TrainingRepository.runFor]). */
+@Composable
+private fun hardRunOn(on: LocalDate, light: Boolean = false): RunWorkout? {
+    val repo = LocalRepo.current
+    val settings = forma.app.ui.LocalSettings.current
+    val me by repo.store.profile.collectAsState(initial = null)
+    val w by produceState<RunWorkout?>(null, on, light, settings, me) { value = repo.runFor(SessionKind.RUN_QUALITY, on, light) }
+    return w
+}
+
 /**
- * The hard run moved a day later on the missed «Низ» card ([forma.app.data.TrainingRepository.movedRun]). On its own day ([away]):
- * where it went ([other]), counted for this day. On the new day: the run, counted for its own day ([other]), before the
- * gym when the day has one ([gym]). [onClick]: on its own day takes it back, on the new one starts it; null — no button
- * (the day screen of another day).
+ * The hard run moved a day later on the missed «Низ» card ([forma.app.data.TrainingRepository.movedRun]), on its own day:
+ * where it went ([to]), counted for this day. [onBack] takes it back; null — no button (the day screen).
  */
 @Composable
-internal fun MovedRunCard(other: LocalDate, away: Boolean, isToday: Boolean, gym: Boolean, onClick: (() -> Unit)?) {
-    val line = runLine()
-    val own = "за " + onDayFull(other.dayOfWeek).substringAfter(' ')
-    if (away) {
-        FCard(gap = 8.dp) {
-            Text("Тяжёлый бег ${onDayFull(other.dayOfWeek)}", style = T.title(20.sp))
-            Text("Засчитается за ${if (isToday) "сегодня" else "этот день"}.", style = T.secondary(15.sp))
-            if (onClick != null) GhostButton("Бежать сегодня", onClick, Modifier.fillMaxWidth())
-        }
-        return
+internal fun MovedAwayCard(to: LocalDate, isToday: Boolean, onBack: (() -> Unit)?) {
+    val name = hardRunOn(to)?.let { if (it.type == RunType.EASY || it.type == RunType.RUN_WALK) "Лёгкий бег" else "Тяжёлый бег" } ?: return
+    FCard(gap = 8.dp) {
+        Text("$name ${onDayFull(to.dayOfWeek)}", style = T.title(20.sp))
+        Text("Засчитается за ${if (isToday) "сегодня" else "этот день"}.", style = T.secondary(15.sp))
+        if (onBack != null) GhostButton("Бежать сегодня", onBack, Modifier.fillMaxWidth())
     }
-    Slab(line) {
-        SlabHead(null, "Тяжёлый бег", null, line)
-        Text(if (gym) "Перед залом, засчитается $own." else "Засчитается $own.", style = T.body(15.sp).copy(color = line.ink))
-        if (onClick != null) LineButton("Начать", onClick, line, Modifier.fillMaxWidth())
-    }
+}
+
+/**
+ * The same run on its new day ([on]), as any run to start: counted for its own day ([from]), before the gym when the day
+ * has one ([gym]). [onStart]: null — no button (the day screen of another day).
+ */
+@Composable
+internal fun MovedRunSlab(from: LocalDate, on: LocalDate, gym: Boolean, light: Boolean, onStart: ((RunWorkout) -> Unit)?) {
+    val w = hardRunOn(on, light) ?: return
+    val own = "за " + onDayFull(from.dayOfWeek).substringAfter(' ')
+    RunSlab(w, note = if (gym) "Перед залом, засчитается $own." else "Засчитается $own.", onStart = onStart?.let { { it(w) } })
 }
 
 /** A run the coach made for today at the person's wish ([forma.app.data.CoachRun]). */
