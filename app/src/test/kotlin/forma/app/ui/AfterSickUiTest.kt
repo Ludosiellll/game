@@ -30,6 +30,7 @@ import forma.core.model.Profile
 import forma.core.model.RunFocus
 import forma.core.model.RunGoal
 import forma.core.model.RunLevel
+import forma.core.plan.SessionKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -87,7 +88,10 @@ class AfterSickUiTest {
             settle()
             compose.onAllNodesWithText("После болезни ещё 2 лёгкие пробежки, первая силовая полегче", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Лёгкий бег", substring = true).assertExists()
+        // Monday's hard run is an easy one: the plan's own does not stand among today's and the next ones.
+        val hard = runBlocking { repo.runFor(SessionKind.RUN_QUALITY, monday.plusDays(7)) }
+        kotlin.test.assertEquals(forma.core.run.RunType.EASY, hard.type)
+        compose.onAllNodesWithText("Лёгкий бег")[0].assertExists()
         // It was nothing after all: taken back, the day goes by the plan.
         compose.onNodeWithText("Снять отметку «Болею»", ignoreCase = true).performScrollTo().performClick()
         compose.onNodeWithText("Снять").performClick()
@@ -97,7 +101,9 @@ class AfterSickUiTest {
         }
         compose.onNodeWithText("Снять отметку «Болею»", ignoreCase = true).assertDoesNotExist()
         // Monday's run as planned again, on the same screen.
-        compose.onNodeWithText("Лёгкий бег", substring = true).assertDoesNotExist()
+        val planned = runBlocking { repo.runFor(SessionKind.RUN_QUALITY, monday.plusDays(7)) }
+        kotlin.test.assertNotEquals(forma.core.run.RunType.EASY, planned.type)
+        compose.waitUntil(10_000) { settle(); compose.onAllNodesWithText(forma.app.ui.screens.runName(planned)).fetchSemanticsNodes().isNotEmpty() }
         kotlin.test.assertTrue(Feel.SICK.name !in runBlocking { repo.store.settingsNow() }.feels.values)
     }
 }

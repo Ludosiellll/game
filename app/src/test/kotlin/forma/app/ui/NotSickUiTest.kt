@@ -84,20 +84,20 @@ class NotSickUiTest {
         }
         compose.waitUntil(10_000) {
             settle()
-            compose.onAllNodesWithText("Отдыхаем до", substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Пауза до", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Снять отметку «Болею»", ignoreCase = true).performScrollTo().performClick()
         compose.onNodeWithText("Отмена").performClick()
         settle()
-        compose.onNodeWithText("Отдыхаем до", substring = true).assertExists()
+        compose.onNodeWithText("Пауза до", substring = true).assertExists()
         compose.onNodeWithText("Снять отметку «Болею»", ignoreCase = true).performScrollTo().performClick()
         compose.onNodeWithText("Снять").performClick()
         // The pause is gone: Saturday as planned, no easy return after it.
         compose.waitUntil(10_000) {
             settle()
-            compose.onAllNodesWithText("Как ты сегодня?").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Так себе").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Отдыхаем до", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Пауза до", substring = true).assertDoesNotExist()
         compose.onNodeWithText("После болезни", substring = true).assertDoesNotExist()
         assertFalse(repo.paused(runBlocking { repo.store.settingsNow() }, saturday))
     }

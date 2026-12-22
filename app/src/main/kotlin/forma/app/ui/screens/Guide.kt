@@ -134,9 +134,7 @@ fun TourScreen(first: Boolean) {
                 modifier = Modifier.clickable(onClickLabel = "Пропустить знакомство") { done() }.padding(8.dp),
             )
         }
-        Box(Modifier.size(72.dp).clip(CircleShape).background(color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-            Icon(p.icon, null, tint = color, modifier = Modifier.size(34.dp))
-        }
+        Icon(p.icon, null, tint = color, modifier = Modifier.size(34.dp))
         Text(p.title, style = T.title(26.sp))
         p.lines.forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

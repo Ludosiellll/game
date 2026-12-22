@@ -1,5 +1,6 @@
 package forma.app.ui
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -143,7 +144,7 @@ class TitleFitUiTest {
             settle()
         }
         assertEquals(emptyList(), cutWords(layoutOf(compose.onNodeWithText(name))), "$name: no word cut in two")
-        compose.onNodeWithText("Заменить", ignoreCase = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ещё").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/shots/title-$shot.png")
     }
 

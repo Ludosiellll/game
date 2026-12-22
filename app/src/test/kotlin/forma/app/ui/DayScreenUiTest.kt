@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -122,7 +123,7 @@ class DayScreenUiTest {
         compose.onRoot().captureRoboImage("build/shots/carbon-day-why.png")
     }
 
-    /** The days of the main screen's week open the same way. */
+    /** The sessions that come next on the main screen open their day. */
     @Test fun aDayOnTheMainScreenOpensToo() {
         val repo = repo()
         val nav = Navigator(Screen.Today)
@@ -139,8 +140,8 @@ class DayScreenUiTest {
             }
         }
         settle()
-        // Thursday the 15th in the strip of the week.
-        compose.onNodeWithText("15").performClick()
+        compose.waitUntil(10_000) { settle(); compose.onAllNodesWithText("Чт").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Чт").performScrollTo().performClick()
         settle()
         assertEquals(Screen.Day(monday.plusDays(3).toEpochDay()), nav.current)
         compose.onNodeWithText("Четверг").assertExists()
@@ -220,9 +221,9 @@ class DayScreenUiTest {
     @Test fun aDoneRunShowsInTheWeekAsItWasRun() {
         show(doneMonday()) { PlanScreen() }
         // Monday as run, Thursday what comes next.
-        compose.onAllNodesWithText("Темповый", substring = true)[0].performScrollTo()
+        compose.waitUntil(10_000) { settle(); compose.onAllNodesWithText("Темповый", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText("Темп цели", substring = true)[0].performScrollTo()
-        compose.onAllNodesWithText("Сделано")[0].assertExists()
+        compose.onAllNodesWithContentDescription("Сделано")[0].assertExists()
         compose.onRoot().captureRoboImage("build/shots/carbon-plan-done.png")
     }
 
@@ -238,7 +239,7 @@ class DayScreenUiTest {
 
     @Test fun aRunOnAPauseDayShowsOnTheMainScreen() {
         show(runOnAPauseDay()) { TodayScreen() }
-        compose.onNodeWithText("Отдыхаем до", substring = true).assertExists()
+        compose.onNodeWithText("Пауза до", substring = true).assertExists()
         compose.onNodeWithText("Вне плана", substring = true, ignoreCase = true).performScrollTo()
     }
 
@@ -299,18 +300,18 @@ class DayScreenUiTest {
     /** The day before the goal race: the main screen says what to do with it. */
     @Test fun theDayBeforeTheRaceSaysWhatToDo() {
         show(withRace(repo(), monday.plusDays(1))) { TodayScreen() }
-        compose.onNodeWithText("Завтра · 1,5 км за 5:30", substring = true).performScrollTo()
+        compose.onNodeWithText("Забег завтра: 1,5 км за 5:30", substring = true).performScrollTo()
         compose.onNodeWithText("20 минут легко", substring = true).assertExists()
     }
 
     /** On the race day the race is on the main screen, with the start. */
     @Test fun onTheRaceDayTheRaceIsOnTheMainScreen() {
         show(withRace(repo(), monday)) { TodayScreen() }
-        compose.onNodeWithText("Забег сегодня", ignoreCase = true).performScrollTo()
+        compose.onNodeWithText("Забег сегодня: 1,5 км", substring = true).performScrollTo()
         // Monday's planned hard run is the race: one start, in its card.
         compose.onNodeWithText("Начни её в карточке", substring = true).assertExists()
         compose.onAllNodesWithText("К старту").assertCountEquals(0)
-        compose.onNodeWithText("Забег · 1500 м").assertExists()
+        compose.onNodeWithText("Забег").assertExists()
         compose.onRoot().captureRoboImage("build/shots/carbon-race-day.png")
     }
 

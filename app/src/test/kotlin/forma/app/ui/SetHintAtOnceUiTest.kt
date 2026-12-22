@@ -1,5 +1,6 @@
 package forma.app.ui
 
+import androidx.compose.ui.test.performScrollTo
 import android.app.Application
 import android.os.Looper
 import androidx.compose.foundation.background
@@ -153,12 +154,13 @@ class SetHintAtOnceUiTest {
             }
         }
         settle()
-        compose.onNode(hasText("5+") and isSelectable()).performClick()
-        compose.onNodeWithText("Подход сделан").performClick()
+        compose.onNode(hasText("5+") and isSelectable()).performScrollTo().performClick()
+        compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
         settle()
         assertEquals(5, setsOf(repo, id).single().rir)
-        // At once: the heavier weight in the field and the words for it.
-        assertTrue(compose.onAllNodesWithText(Ru.kg(next.weight)).fetchSemanticsNodes().isNotEmpty(), "the field shows ${Ru.kg(next.weight)} at once: ${texts("кг")}")
+        // At once: the heavier weight for the next set in the rest's card and the words for it.
+        val load = Texts.weightReps(exerciseOf(item.exerciseId, runBlocking { repo.store.settingsNow() }, item), next.weight, next.reps)
+        assertTrue(texts(load).isNotEmpty(), "the next set is $load at once: ${texts("кг")}")
         assertTrue(texts("Было легко, прибавляем").isNotEmpty(), "the hint says the weight goes up: ${texts("вес")}")
         assertTrue(texts("вес пока тот же").isEmpty() && texts("вес тот же").isEmpty(), "not «вес тот же»")
         // Out to another screen and back: the same weight (it used to change only now).
@@ -166,7 +168,11 @@ class SetHintAtOnceUiTest {
         settle()
         shown = true
         settle()
-        assertTrue(compose.onAllNodesWithText(Ru.kg(next.weight)).fetchSemanticsNodes().isNotEmpty(), "the same ${Ru.kg(next.weight)} after coming back")
+        assertTrue(texts(load).isNotEmpty(), "the same $load after coming back")
+        // And in the field of the set itself.
+        compose.onNodeWithText("К подходу").performScrollTo().performClick()
+        settle()
+        assertTrue(compose.onAllNodesWithText(Ru.kg(next.weight)).fetchSemanticsNodes().isNotEmpty(), "${Ru.kg(next.weight)} in the field")
     }
 
     @Test fun aSetLeftUnratedIsAskedAboutWithOneTap() {
@@ -180,17 +186,17 @@ class SetHintAtOnceUiTest {
             }
         }
         settle()
-        assertTrue(texts("оставалось в прошлом подходе").isEmpty(), "nothing to ask before a set")
-        compose.onNodeWithText("Подход сделан").performClick()
+        assertTrue(texts("Сколько ещё оставалось?").isEmpty(), "nothing to ask before a set")
+        compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
         settle()
         assertNull(setsOf(repo, id).single().rir, "written as it was, with no reserve marked")
-        assertTrue(texts("оставалось в прошлом подходе").isNotEmpty(), "the set just done is asked about")
+        assertTrue(texts("Сколько ещё оставалось?").isNotEmpty(), "the set just done is asked about")
         // One tap on the question's own row rates that set, and the next one follows it.
-        compose.onNode(hasText("5+") and isSelectable() and hasAnyAncestor(hasTestTag("rate-last"))).performClick()
+        compose.onNode(hasText("5+") and isSelectable() and hasAnyAncestor(hasTestTag("rate-last"))).performScrollTo().performClick()
         settle()
         assertEquals(5, setsOf(repo, id).single().rir)
-        assertTrue(texts("оставалось в прошлом подходе").isEmpty(), "asked once")
+        assertTrue(texts("Сколько ещё оставалось?").isEmpty(), "asked once")
         val next = asRated(repo, item, listOf(DoneSet(p.weight!!, p.reps, 5)))
-        assertTrue(compose.onAllNodesWithText(Ru.kg(next.weight)).fetchSemanticsNodes().isNotEmpty(), "the next set follows the rating: ${Ru.kg(next.weight)}")
+        assertTrue(texts("${Ru.kg(next.weight)}\u00A0кг").isNotEmpty() || texts("${Ru.kg(next.weight)} кг").isNotEmpty(), "the next set follows the rating: ${Ru.kg(next.weight)}: ${texts("кг")}")
     }
 }

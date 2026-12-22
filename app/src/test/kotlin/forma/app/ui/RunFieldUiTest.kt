@@ -149,7 +149,7 @@ class RunFieldUiTest {
         val easy = runBlocking { repo.runFor(SessionKind.RUN_EASY, repo.today()) }
         val nav = Navigator(Screen.Today)
         show(repo, nav) { RunSetupScreen(easy, SessionKind.RUN_EASY) }
-        click("Старт")
+        tap("Старт")
         assertTrue(texts("Силовая ещё открыта").isNotEmpty())
         assertTrue(RunSession.tracker == null)
         tap("Закончить")
@@ -219,7 +219,6 @@ class RunFieldUiTest {
         RunSession.publish(60_000)
         show(repo) { RunActiveScreen() }
         assertTrue(texts("км по шагам").isNotEmpty())
-        assertTrue(texts("дистанция по шагам").isNotEmpty())
         // A road run: the headset's button is the music's.
         assertTrue(texts("кнопкой на наушниках").isEmpty())
     }
@@ -239,7 +238,7 @@ class RunFieldUiTest {
         assertTrue(texts("кнопкой на наушниках").isEmpty())
         assertTrue(texts("громкост").isEmpty())
         // Outside a rep too the skip is held, not tapped: the phone is in the hand, and a tap in the cool-down ended the run.
-        assertTrue(texts("удерживай").isNotEmpty())
+        assertTrue(texts("Удерживай").isNotEmpty())
         assertTrue(texts("Дальше ›").isEmpty())
     }
 

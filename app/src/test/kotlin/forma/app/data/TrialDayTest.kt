@@ -97,7 +97,7 @@ class TrialDayTest {
         assertEquals(setOf(SessionKind.LIFT, SessionKind.RUN_EASY), week.on(2).map { it.kind }.toSet())
     }
 
-    /** Today after the free run: "Сделано: Свободный бег" and where the trial went — not "Контрольный забег — сделано". */
+    /** Today after the free run: the free run as done and where the trial went, not the trial as done. */
     @Test fun todaySaysWhatWasDone() {
         runBlocking { repo.saveRun(repo.freeRun(230), RunResult(1.0, 7, 1500, distanceM = 4600.0), clock - 1_600_000, emptyList(), monday) }
         compose.setContent {
@@ -110,10 +110,11 @@ class TrialDayTest {
             Thread.sleep(150)
             shadowOf(Looper.getMainLooper()).idle()
             compose.waitForIdle()
-            compose.onAllNodesWithText("Сделано: Свободный бег").fetchSemanticsNodes().isNotEmpty() &&
+            compose.onAllNodesWithText("Сделано вместо плановой").fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodesWithText("в следующий тяжёлый день", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Сделано: Свободный бег").performScrollTo()
+        compose.onNodeWithText("Сделано вместо плановой").performScrollTo()
+        compose.onAllNodesWithText("Свободный бег")[0].assertExists()
         compose.onNodeWithText("в следующий тяжёлый день", substring = true).performScrollTo()
         compose.onRoot().captureRoboImage("build/shots/carbon-today-trialmoved.png")
     }

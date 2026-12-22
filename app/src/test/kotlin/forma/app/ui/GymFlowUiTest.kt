@@ -135,13 +135,13 @@ class GymFlowUiTest {
         show(repo) { WorkoutScreen(id) }
         // The verdict on the sets so far, worked out again (its numbers are in the fields, not said twice).
         val ns = assertNotNull(Progression.nextSet(Catalog[first.exerciseId], first.prescription, setsOf(repo, id).map { DoneSet(it.weight, it.reps, it.rir) }, profile.bodyWeightKg))
-        assertTrue(texts(Texts.nextSet(Catalog[first.exerciseId], ns)).isNotEmpty(), "the next set is said again")
+        if (ns.change != 0) assertTrue(texts(Texts.nextSet(Catalog[first.exerciseId], ns)).isNotEmpty(), "why the weight changes is said again")
         assertTrue(texts("Следующий подход:").isEmpty(), "the numbers are not said again over the fields")
-        assertTrue(texts(Ru.kg(done)).isNotEmpty(), "the weight field holds the last set's weight")
+        assertTrue(texts(Ru.kg(ns.weight)).isNotEmpty(), "the weight field holds the next set's weight")
         compose.onNodeWithText("Подход 2 из", substring = true, ignoreCase = true).assertExists()
     }
 
-    /** A13 and the undo: the next exercise is found after the current one, then from the start; "Отменить" takes its hint back. */
+    /** A13 and the undo: the next exercise is found after the current one, then from the start; the set taken back brings its exercise back. */
     @Test fun theNextExerciseWrapsAroundAndUndoTakesItsHintBack() {
         val repo = repo("gym-wrap")
         val id = startWithWeight(repo)
@@ -153,16 +153,14 @@ class GymFlowUiTest {
         show(repo) { WorkoutScreen(id) }
         compose.onAllNodesWithText(last.name)[0].performScrollTo().performClick()
         settle()
-        compose.onNodeWithText("Подход сделан").performClick()
+        compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
         settle()
-        assertTrue(texts("${last.name}: все подходы сделаны. Дальше ${first.name}").isNotEmpty(), "the open exercise before it comes next")
+        assertTrue(texts(first.name).isNotEmpty(), "the open exercise before it comes next")
         compose.onNodeWithText("Подход 1 из", substring = true, ignoreCase = true).assertExists()
         assertNotNull(RestTimer.rest.value, "one exercise is still open: rest")
-        assertTrue(texts("дальше:").isEmpty(), "the rest does not name the exercise already on the screen")
 
-        compose.onNodeWithText("Отменить").performClick()
+        compose.onNodeWithText("Отменить подход").performScrollTo().performClick()
         settle()
-        assertTrue(texts("все подходы сделаны").isEmpty(), "the hint of the set taken back is gone")
         assertNull(RestTimer.rest.value)
         compose.onNodeWithText("Подход ${last.prescription.sets} из", substring = true, ignoreCase = true).assertExists()
     }
@@ -181,20 +179,21 @@ class GymFlowUiTest {
         assertNull(RestTimer.rest.value, "nothing to rest for")
     }
 
-    /** A14: a swap at a position takes the "…: все подходы сделаны. Дальше …" hint of the exercise that was there with it. */
+    /** A14: the exercise coming next swapped during the rest: the rest names the new one. */
     @Test fun aSwapTakesTheHintOfTheExerciseBefore() {
         val repo = repo("gym-swap-hint")
         val id = startWithWeight(repo)
         val (first, second) = items(repo, id).let { it[0] to it[1] }
         log(repo, id, first, first.prescription.sets - 1)
         show(repo) { WorkoutScreen(id) }
-        compose.onNodeWithText("Подход сделан").performClick()
+        compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
         settle()
-        assertTrue(texts("${first.name}: все подходы сделаны. Дальше ${second.name}").isNotEmpty())
+        assertTrue(texts(second.name).isNotEmpty())
         val alt = repo.alternativesFor(second.exerciseId).first { it.id != second.exerciseId && !it.custom }.id
         runBlocking { assertTrue(repo.swapExercise(id, second.position, alt, forever = false)) }
         settle()
-        assertTrue(texts("все подходы сделаны").isEmpty(), "the hint was for the exercise swapped out")
+        assertTrue(texts(second.name).isEmpty(), "the exercise swapped out is not named")
+        assertTrue(texts(Catalog[alt].name).isNotEmpty(), "the new one is")
     }
 
     /** A10: no effort chosen for the person; the exercises not started are named. */
@@ -222,10 +221,11 @@ class GymFlowUiTest {
         log(repo, id, first, 2)
         runBlocking { repo.finishLift(id, 7) }
         show(repo) { LiftDoneScreen(id) }
-        assertTrue(texts("Сделано").isNotEmpty())
         val reps = first.prescription.reps
         // The weight once for the sets at it, the number, its unit and «×» kept on one line.
-        assertTrue(texts(Texts.weightReps(Catalog[first.exerciseId], weightOf(first), "$reps, $reps").replace(" кг", "\u00A0кг").replace(" × ", "\u00A0×\u00A0")).isNotEmpty())
+        val line = forma.app.ui.screens.setsLine(Catalog[first.exerciseId], List(2) { weightOf(first) to reps })
+        assertTrue(line.endsWith("\u00A0кг\u00A0×\u00A0$reps, $reps"), line)
+        assertTrue(texts(line).isNotEmpty(), texts("кг").toString())
     }
 
     /** A plank to the stopwatch: "Засечь время", get into position, then the seconds count. */
@@ -306,8 +306,7 @@ class GymFlowUiTest {
         val id = startWithWeight(repo)
         RestTimer.start(ctx, id, -40_000, beep = false, vibrate = false)
         show(repo) { WorkoutScreen(id) }
-        assertTrue(texts("Отдых окончен").isNotEmpty())
-        assertTrue(texts("+0:4").isNotEmpty())
+        assertTrue(texts("Отдых +0:4").isNotEmpty())
     }
 
     /** Screen off, app closed by the system: the rest has a notification, an alarm at its end and comes back from its save. */

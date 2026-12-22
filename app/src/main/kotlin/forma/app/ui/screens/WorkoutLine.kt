@@ -99,7 +99,8 @@ fun WarmUpStops(
         )
         return
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // The line behind the whole row: with a large font «Пропустить» makes it taller than the stop.
+    Row(Modifier.onLine(above, paint.fill), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             Stop(
                 "Разминка", null, mark = paint.fill, hole = F.c.bg, above = above, below = paint.fill, small = true, minHeight = 44.dp,

@@ -522,7 +522,7 @@ fun WorkoutScreen(workoutId: Long) {
         ) {
             BackButton { nav.back() }
             Column(Modifier.weight(1f)) {
-                BasicText(plan.title, style = T.title(22.sp), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 22.sp, stepSize = 0.5.sp))
+                BasicText(plan.title, style = T.title(22.sp), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 22.sp, stepSize = 0.5.sp))
                 // Left open on an earlier day (a set or two, then the stadium and a break): said here, always in view, beside
                 // the way to finish it. Another day's sets must not go into it unnoticed, and «168:04:10» said nothing of it.
                 if (old) Text("Начата ${shortDate(java.time.LocalDate.ofEpochDay(w.epochDay))}", style = T.secondary(15.sp))

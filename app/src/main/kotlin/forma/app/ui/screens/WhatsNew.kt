@@ -11,13 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -322,6 +320,17 @@ val RELEASES = listOf(
             NewThing(Ic.chat, false, "Тексты короче", "Объяснения плана, бега и тренера переписаны простыми словами: сначала число, потом что делать."),
         ),
     ),
+    Release(
+        34, "22 декабря",
+        listOf(
+            NewThing(Ic.home, false, "Новый вид «Маршрут»", "Тренировка стоит одной линией, упражнения и отрезки на ней как остановки. У каждой тренировки свой цвет, бег красный."),
+            NewThing(Ic.home, false, "Сегодня", "Вся тренировка дня и кнопка «Начать» сразу перед глазами. Ниже следующие тренировки недели."),
+            NewThing(Ic.dumbbell, false, "В зале", "Открыто одно упражнение: вес, повторы, запас и кнопка рядом. Во время отдыха на его месте крупный таймер и следующий подход."),
+            NewThing(Ic.run, true, "На пробежке", "Пройденное сверху, текущий отрезок крупно, следующие снизу. Кнопка «Круг» всегда на одном месте."),
+            NewThing(Ic.calendar, false, "План", "Неделя по дням. Чем длиннее полоска, тем дольше тренировка."),
+            NewThing(Ic.info, false, "Другие цвета", "Лежат в «Ещё → Оформление и звук»."),
+        ),
+    ),
 )
 
 /** The releases after [seen] (the last one shown), newest first; at most three, an old phone's long gap stays short. */
@@ -343,7 +352,6 @@ fun WhatsNewDialog(releases: List<Release>, onClose: () -> Unit) {
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("ОБНОВЛЕНИЕ", style = T.body(12.sp, FontWeight.Bold).copy(color = F.c.accent, letterSpacing = 2.sp))
                 Text("Что нового", style = T.title(26.sp))
                 releases.forEachIndexed { k, r ->
                     if (k > 0) Hairline()
@@ -362,9 +370,7 @@ fun WhatsNewDialog(releases: List<Release>, onClose: () -> Unit) {
 private fun NewThingRow(t: NewThing) {
     val color = if (t.run) F.c.endurance else F.c.accent
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(42.dp).clip(CircleShape).background(color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-            Icon(t.icon, null, tint = color, modifier = Modifier.size(22.dp))
-        }
+        Icon(t.icon, null, tint = color, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(t.title, style = T.body(16.sp, FontWeight.Bold))
             Text(t.text, style = T.secondary(15.sp))

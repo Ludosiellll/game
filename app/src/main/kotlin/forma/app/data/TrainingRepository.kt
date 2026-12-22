@@ -2187,7 +2187,13 @@ class TrainingRepository(
         val monday = mondayOf(day)
         val all = db.workouts().allDone()
         val done = all.filter { it.epochDay in monday.toEpochDay()..monday.toEpochDay() + 6 }
-        val next = (1L..3L).map { standing(program, settings, moved, day.plusDays(it)) }
+        // A hard run that comes out easy anyway (the first ones after a break or being sick) stands in nothing's way.
+        val next = (1L..3L).map { n ->
+            val d = day.plusDays(n)
+            standing(program, settings, moved, d).map { s ->
+                if (s.kind == SessionKind.RUN_QUALITY && runFor(s.kind, d).type.let { it == RunType.EASY || it == RunType.RUN_WALK }) PlannedSession(SessionKind.RUN_EASY) else s
+            }
+        }
         // The days after today are given as they stand ([next]); the plan's own week, read for next week's days only, is
         // next week's too (its days may have changed places, or not, apart from this week's).
         return CatchUp.suggest(

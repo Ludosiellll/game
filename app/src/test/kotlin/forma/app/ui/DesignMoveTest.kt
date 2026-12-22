@@ -14,17 +14,16 @@ import kotlin.test.assertEquals
  */
 @RunWith(AndroidJUnit4::class)
 class DesignMoveTest {
-    @Test fun everyoneMovesToTheDarkLookOnce() {
-        assertEquals("minimal_dark", Looks.moved(Settings()).look)
-        assertEquals("minimal_dark", Looks.moved(Settings(look = "poster")).look)
-        assertEquals("minimal_dark", Looks.moved(Settings(look = "minimal", designVersion = 1)).look)
+    @Test fun everyoneMovesToTheRouteOnce() {
+        assertEquals("route", Looks.moved(Settings()).look)
+        assertEquals("route", Looks.moved(Settings(look = "poster")).look)
+        assertEquals("route", Looks.moved(Settings(look = "minimal", designVersion = 2)).look)
         assertEquals(Looks.DESIGN_VERSION, Looks.moved(Settings()).designVersion)
     }
 
-    @Test fun aLookPickedByHandStays() {
-        // Picked after the move of 30.10.
-        assertEquals("carbon", Looks.moved(Settings(look = "carbon", designVersion = 1)).look)
-        // Picked after this move: the white one again, by choice.
+    /** The screens are laid out anew for it: one picked before is moved too, one picked after stays. */
+    @Test fun aLookPickedAfterTheMoveStays() {
+        assertEquals("route", Looks.moved(Settings(look = "carbon", designVersion = 2)).look)
         val chosen = Settings(look = "minimal", designVersion = Looks.DESIGN_VERSION)
         assertEquals(chosen, Looks.moved(chosen))
     }

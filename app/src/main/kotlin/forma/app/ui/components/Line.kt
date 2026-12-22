@@ -108,8 +108,9 @@ private val LineGap = 14.dp
 private val LineCentre = LineNode / 2
 
 /** The piece of line behind something opened on it (the card of the current stop): [above] to its top half, [below] under. */
-fun Modifier.onLine(above: Color?, below: Color?, node: Dp = LineNode, rail: Dp = LineRail): Modifier = drawBehind {
-    val x = node.toPx() / 2
+fun Modifier.onLine(above: Color?, below: Color?): Modifier = drawBehind {
+    val x = LineCentre.toPx()
+    val rail = LineRail
     val half = size.height / 2
     // Half a pixel over each end: rows of a fractional height left hairline gaps across the line.
     if (above != null && above == below) drawLine(above, Offset(x, -0.5f), Offset(x, size.height + 0.5f), rail.toPx())
@@ -176,7 +177,6 @@ fun Stop(
     onClickLabel: String? = null,
 ) {
     val node = if (small) 18.dp else LineNode
-    val rail = if (small) 6.dp else LineRail
     val stroke = if (small) 4.dp else 5.dp
     val side = (LineNode - node) / 2
     var m = modifier.fillMaxWidth().heightIn(min = minHeight)
@@ -184,8 +184,8 @@ fun Stop(
     Row(
         m.drawBehind {
             val c = Offset(LineCentre.toPx(), size.height / 2)
-            if (above != null) drawLine(above, Offset(c.x, -0.5f), c, rail.toPx())
-            if (below != null) drawLine(below, c, Offset(c.x, size.height + 0.5f), rail.toPx())
+            if (above != null) drawLine(above, Offset(c.x, -0.5f), c, LineRail.toPx())
+            if (below != null) drawLine(below, c, Offset(c.x, size.height + 0.5f), LineRail.toPx())
             if (ticked) drawCircle(mark, node.toPx() / 2, c)
             else {
                 drawCircle(hole, node.toPx() / 2 - 1, c)

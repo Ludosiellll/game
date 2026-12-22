@@ -1,5 +1,7 @@
 package forma.app.ui
 
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.hasText
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
@@ -111,18 +114,18 @@ class WorkoutPanelUiTest {
         val repo = repo("panel-next")
         val id = start(repo)
         show(repo, id)
-        // The first time on the exercise: how to do it, what works and why it is here are open, and fold with a tap.
-        assertTrue(texts("Работают:").isNotEmpty())
-        compose.onNodeWithText("Скрыть", ignoreCase = true).performScrollTo().performClick()
-        settle()
+        // The first time on the exercise: how to do it, what works and why it is here are a row of the card, one tap away.
         assertTrue(texts("Работают:").isEmpty())
         compose.onNodeWithText("Как делать", ignoreCase = true).performScrollTo().performClick()
         settle()
         assertTrue(texts("Работают:").isNotEmpty())
         assertTrue(texts("Главное упражнение дня").isNotEmpty())
-        compose.onNodeWithText("Подход сделан").performClick()
+        compose.onAllNodesWithText("Понятно").onLast().performClick()
         settle()
-        // The verdict on the set, as the app works it out: the next set's numbers are in the fields under it, not said again.
+        compose.onNode(hasText("2") and isSelectable()).performScrollTo().performClick()
+        compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
+        settle()
+        // The verdict on the set over the rest, as the app works it out: the next set's numbers stand there, not said again.
         val item = runBlocking { repo.planOf(repo.db.workouts().get(id)!!)!!.items.first() }
         val done = setsOf(repo, id).map { DoneSet(it.weight, it.reps, it.rir) }
         val ns = assertNotNull(Progression.nextSet(Catalog[item.exerciseId], item.prescription, done, profile.bodyWeightKg))
@@ -156,17 +159,17 @@ class WorkoutPanelUiTest {
         val repo = repo("panel-undo")
         val id = start(repo)
         show(repo, id)
-        compose.onNodeWithText("Подход сделан").performClick()
+        compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
         settle()
         assertEquals(1, setsOf(repo, id).size)
         assertTrue(RestTimer.rest.value != null, "the rest started")
-        compose.onNodeWithText("Подход 1 записан").assertIsDisplayed()
+        compose.onNodeWithText("Подход 2 из", substring = true).assertIsDisplayed()
 
-        compose.onNodeWithText("Отменить").performClick()
+        compose.onNodeWithText("Отменить подход").performClick()
         settle()
         assertEquals(0, setsOf(repo, id).size)
         assertNull(RestTimer.rest.value, "the rest of a set taken back is gone too")
-        assertTrue(texts("записан").isEmpty())
+        assertTrue(texts("Отменить подход").isEmpty())
         compose.onNodeWithText("Подход 1 из", substring = true, ignoreCase = true).assertIsDisplayed()
     }
 
@@ -181,13 +184,13 @@ class WorkoutPanelUiTest {
         runBlocking { repeat(planned - 1) { repo.logSet(id, first, first.prescription.weight ?: first.prescription.startHint ?: 20.0, first.prescription.reps, 2) } }
         show(repo, id)
         compose.onNodeWithText("Подход $planned из $planned", substring = true, ignoreCase = true).assertIsDisplayed()
-        compose.onNodeWithText("Подход сделан").performClick()
+        compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
         settle()
         // The exercise is done: the screen moved on to the next one.
         assertTrue(texts(second.name).isNotEmpty())
         compose.onNodeWithText("Подход 1 из", substring = true, ignoreCase = true).assertIsDisplayed()
 
-        compose.onNodeWithText("Отменить").performClick()
+        compose.onNodeWithText("Отменить подход").performClick()
         settle()
         assertEquals(planned - 1, setsOf(repo, id).size)
         compose.onNodeWithText("Подход $planned из $planned", substring = true, ignoreCase = true).assertIsDisplayed()
@@ -213,11 +216,17 @@ class WorkoutPanelUiTest {
             scale = s
             shown = repo to id
             settle()
-            compose.onNodeWithText("Подход сделан").assertIsDisplayed()
-            compose.onNodeWithText("Подход сделан").performClick()
+            // The warm-up first; done with, it gives the screen to the set and its button.
+            compose.onNodeWithText("Пропустить").assertIsDisplayed()
+            compose.onNodeWithText("Пропустить").performClick()
             settle()
-            compose.onNodeWithText("Отменить").assertIsDisplayed()
+            compose.onRoot().captureRoboImage("build/shots/panel-set-${(s * 100).toInt()}.png")
             compose.onNodeWithText("Подход сделан").assertIsDisplayed()
+            compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
+            settle()
+            // The rest in the card's place: the set taken back, and the way on to the next one.
+            compose.onNodeWithText("Отменить подход").assertIsDisplayed()
+            compose.onNodeWithText("К подходу").assertIsDisplayed()
             compose.onRoot().captureRoboImage("build/shots/panel-${(s * 100).toInt()}.png")
             RestTimer.stop()
         }
@@ -226,7 +235,7 @@ class WorkoutPanelUiTest {
     /**
      * 23 November, a lifter's walk through a session: after the last planned set the big button still said «Подход сделан»
      * and «Завершить» sat in a top bar that scrolls away — the session was left open. Now finishing is the main button,
-     * and a set more is still a tap away.
+     * and a set more is a tap on the exercise and one on its button.
      */
     @Test fun afterTheLastPlannedSetFinishingIsTheMainButton() {
         val repo = repo("panel-finish")
@@ -240,10 +249,12 @@ class WorkoutPanelUiTest {
             }
         }
         show(repo, id)
-        compose.onNodeWithText("Подход сделан").performClick()
+        compose.onNodeWithText("Подход сделан").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("Закончить тренировку", ignoreCase = true).assertExists()
-        compose.onNodeWithText("Ещё подход", ignoreCase = true).assertExists()
         assertTrue(compose.onAllNodesWithText("Подход сделан").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText(plan.items.last().name).performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText("Ещё подход", ignoreCase = true).performScrollTo().assertIsDisplayed()
     }
 }

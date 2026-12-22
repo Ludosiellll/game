@@ -137,6 +137,15 @@ class LiftStartUiTest {
         settle()
     }
 
+    /** Thursday holds a run and the gym, each with its «Начать»: the gym's stands under its exercises, after the run or before. */
+    private fun startGym() {
+        fun tops(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().map { it.positionInRoot.y }
+        val buttons = tops(androidx.compose.ui.test.hasText("Начать"))
+        assertEquals(2, buttons.size)
+        val gym = tops(androidx.compose.ui.test.hasText("Верх")).first()
+        compose.onAllNodesWithText("Начать")[buttons.indexOf(buttons.filter { it > gym }.min())].performScrollTo().performClick()
+    }
+
     /** Thursday's gym from the main screen with Tuesday's still open: asked about; "Удалить и начать" starts Thursday's. */
     @Test fun aSessionLeftOpenOnAnotherDayIsAskedAbout() {
         val repo = repo("lift-start-other-day")
@@ -147,7 +156,7 @@ class LiftStartUiTest {
         at(thursday, 18)
         val nav = Navigator(Screen.Today)
         show(repo, nav) { TodayScreen() }
-        compose.onNodeWithText("Начать тренировку").performScrollTo().performClick()
+        startGym()
         settle()
         compose.onNodeWithText("«$oldTitle» не закончена").assertExists()
         assertTrue(texts("Начата 13 октября").isNotEmpty(), "the day it was started on is said")
@@ -180,7 +189,7 @@ class LiftStartUiTest {
                 else -> TodayScreen()
             }
         }
-        compose.onNodeWithText("Начать тренировку").performScrollTo().performClick()
+        startGym()
         settle()
         compose.onNodeWithText("Закончить «${titleOf(p, liftOn(p, 2))}»").performClick()
         settle()
@@ -196,7 +205,7 @@ class LiftStartUiTest {
         val open = runBlocking { repo.startLift(liftOn(p, 4), thursday) }
         val nav = Navigator(Screen.Today)
         show(repo, nav) { TodayScreen() }
-        compose.onNodeWithText("Продолжить тренировку").performScrollTo().performClick()
+        compose.onNodeWithText("Продолжить").performScrollTo().performClick()
         settle()
         assertEquals(Screen.Workout(open), waitFor { nav.current.takeIf { it is Screen.Workout } } ?: nav.current)
         assertTrue(texts("Удалить и начать").isEmpty())

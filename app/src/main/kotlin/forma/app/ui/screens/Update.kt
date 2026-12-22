@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -80,13 +79,8 @@ fun UpdateDialog(state: Updater.State, onLater: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(CircleShape).background(F.c.accent.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-                        Icon(Ic.up, null, tint = F.c.accent, modifier = Modifier.size(22.dp))
-                    }
-                    Column {
-                        
-                        Text("Вышла новая версия", style = T.title(24.sp))
-                    }
+                    Icon(Ic.up, null, tint = F.c.accent, modifier = Modifier.size(26.dp))
+                    Text("Вышла новая версия", style = T.title(24.sp))
                 }
                 when (state) {
                     is Updater.State.Available -> Notes(state.update.notes)

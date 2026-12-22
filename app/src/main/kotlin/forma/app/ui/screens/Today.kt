@@ -38,7 +38,6 @@ import forma.app.ui.components.Banner
 import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.PrimaryButton
-import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.NameValue
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
@@ -124,9 +123,6 @@ fun TodayScreen() {
     val runs = p.week.days.any { d -> d.sessions.any { it.isRun } }
     val runCutback = runs && ProgramGenerator.isRunCutbackWeek(p, today)
     val todayItem = week.firstOrNull { it.date == today }
-    // The week's count is of this plan's days: the days before it was made (a copy on Thursday, new days mid-week) are
-    // «до начала плана» on the strip, not sessions to do.
-    val planWeek = week.filter { d -> p.createdEpochDay?.let { d.date.toEpochDay() >= it } != false }
 
     ScrollScreen {
         // The same window as on Progress → Нагрузка, so "Свежесть" reads the same number on both screens.
@@ -647,12 +643,11 @@ private fun RaceCard(goal: forma.core.model.RunGoal, today: LocalDate, raceDone:
     if (days !in 0..21) return
     val name = goalDistance(goal.meters)
     FCard(gap = 8.dp) {
-        SectionLabel(if (days == 0L) "Забег сегодня" else "Забег", color = F.c.endurance)
         Text(
             when (days) {
-                0L -> "$name за ${Ru.clock(goal.seconds)}"
-                1L -> "Завтра · $name за ${Ru.clock(goal.seconds)}"
-                else -> "Через $days ${Ru.plural(days.toInt(), "день", "дня", "дней")} · ${Ru.date(date)}"
+                0L -> "Забег сегодня: $name за ${Ru.clock(goal.seconds)}"
+                1L -> "Забег завтра: $name за ${Ru.clock(goal.seconds)}"
+                else -> "Забег через $days\u00A0${Ru.plural(days.toInt(), "день", "дня", "дней")}, ${Ru.date(date)}"
             },
             style = T.title(20.sp),
         )
@@ -687,7 +682,6 @@ private fun PicksInvite() {
     val lifts by produceState(0, settings) { value = repo.db.workouts().allDone().count { it.kind == forma.app.data.Kind.LIFT } }
     if (me?.aim?.lifts != true || lifts < 3 || settings.likes.isNotEmpty() || settings.dislikes.isNotEmpty() || PICKS_SEEN in settings.hintsSeen) return
     FCard(gap = 8.dp) {
-        SectionLabel("Мои упражнения")
         Text("Подбери упражнения под себя", style = T.body(16.sp, FontWeight.SemiBold))
         Text(
             "Отметь, что нравится и что не хочешь делать.",
@@ -721,7 +715,6 @@ private fun RecountCard() {
     val key = "lap_recount_${old}_$lap"
     if (key in settings.hintsSeen) return
     FCard(gap = 8.dp) {
-        SectionLabel("Длина круга")
         Text("Пересчитать прошлые пробежки на $lap м?", style = T.body(16.sp, FontWeight.SemiBold))
         Text(
             (if (n == 1) "Сохранённая пробежка на стадионе посчитана" else "Сохранённые пробежки на стадионе ($n) посчитаны") +
@@ -748,7 +741,6 @@ private fun LoopCard() {
     val seen = settings.loopSeen ?: return
     if (me?.lapMeters != seen.set) return
     FCard(gap = 8.dp) {
-        SectionLabel("Длина круга")
         Text("По GPS круг около ${seen.meters}\u00A0м", style = T.body(16.sp, FontWeight.SemiBold))
         Text(
             "В настройках ${seen.set}\u00A0м, поэтому цели круга и темп неточные. " +

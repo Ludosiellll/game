@@ -1,9 +1,11 @@
 package forma.app.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import forma.app.ui.theme.Looks
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -22,6 +24,27 @@ class ReadableColoursTest {
                 assertTrue(contrast(ink, field) >= 4.5, "${look.id}: $name is ${contrast(ink, field)} on a field of the screen")
             }
             assertTrue(contrast(text2, bg) > contrast(text3, bg), "${look.id}: the second grey stands before the third")
+        }
+    }
+
+    /** Every session's line («Маршрут», 22 December): its words, the ones that stand back, the controls and the button. */
+    @Test fun wordsOnALineAreReadable() {
+        for (look in Looks.all) {
+            val lines = look.lines?.let { listOf(it.blue, it.yellow, it.green, it.run) + it.more } ?: listOf(look.gym("a", listOf("a")), look.run)
+            for (l in lines) {
+                val shade = l.shade.compositeOver(l.fill)
+                for ((what, c) in listOf(
+                    "words" to contrast(l.ink, l.fill), "quiet words" to contrast(l.soft.compositeOver(l.fill), l.fill),
+                    "a control" to contrast(l.ink, shade), "the button" to contrast(l.onInk, l.ink),
+                )) assertTrue(c >= 4.5, "${look.id} ${l.fill}: $what at $c")
+            }
+        }
+    }
+
+    /** One colour goes to one session of the plan, whatever the plan has. */
+    @Test fun noTwoSessionsShareALine() {
+        for (ids in listOf(listOf("upper_a", "upper_b", "lower"), listOf("full_a", "full_b", "full_c"), listOf("push", "pull", "legs", "upper", "lower"))) {
+            assertEquals(ids.size, ids.map { Looks.route.gym(it, ids).fill }.distinct().size, "$ids")
         }
     }
 }

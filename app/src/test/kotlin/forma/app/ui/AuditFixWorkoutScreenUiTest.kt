@@ -12,14 +12,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -48,7 +42,6 @@ import forma.core.model.RunGoal
 import forma.core.model.RunLevel
 import forma.core.plan.Program
 import forma.core.plan.SessionKind
-import forma.core.text.Ru
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -213,10 +206,10 @@ class AuditFixWorkoutScreenUiTest {
         val title = titleOf(repo, id)
         val nav = Navigator(Screen.Today)
         show(repo, nav) { Routed(nav) }
-        compose.waitUntil(10_000) { settle(); texts("Продолжить тренировку").isNotEmpty() }
+        compose.waitUntil(10_000) { settle(); texts("Продолжить").isNotEmpty() }
         assertTrue(texts("не закончена").isEmpty(), "said once: the card of «$title» has the button")
-        assertTrue(texts("Начать тренировку").isEmpty())
-        compose.onNodeWithText("Продолжить тренировку").performScrollTo().performClick()
+        assertEquals(1, compose.onAllNodesWithText("Начать").fetchSemanticsNodes().size, "the easy run's own, none for the gym session begun")
+        compose.onNodeWithText("Продолжить").performScrollTo().performClick()
         assertEquals(Screen.Workout(id), waitFor { nav.current.takeIf { it is Screen.Workout } } ?: nav.current, "opened, not asked about")
         settle()
         assertTrue(texts("Начата").isEmpty(), "today's own session says no date")
@@ -265,6 +258,9 @@ class AuditFixWorkoutScreenUiTest {
         settle()
         val held = setsOf(repo, id).single { it.exerciseId == "plank" }.reps
         assertTrue(held in 2..((pressed - before - 3_000) / 1000).toInt(), "the seconds held, not the plan's $planned: $held")
+        // The rest stands in the set's place; back at the set the stopwatch waits for a new start.
+        compose.onNodeWithText("К подходу").performScrollTo().performClick()
+        settle()
         compose.onNodeWithText("Засечь время", ignoreCase = true).assertExists()
         assertTrue(compose.onAllNodesWithText("Стоп").fetchSemanticsNodes().isEmpty(), "the stopwatch stopped with the set")
     }

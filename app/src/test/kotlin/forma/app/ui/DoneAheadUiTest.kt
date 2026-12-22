@@ -69,7 +69,7 @@ class DoneAheadUiTest {
         compose.onAllNodesWithText("Всё равно сделать сегодня", ignoreCase = true).fetchSemanticsNodes().isNotEmpty().let { kotlin.test.assertTrue(it) }
         compose.onNodeWithText("Сделано заранее, в пятницу: Свободный бег").assertExists()
         // Nothing left to do today: no "how are you" before sessions that are done.
-        compose.onNodeWithText("Как ты сегодня?").assertDoesNotExist()
+        compose.onNodeWithText("Так себе").assertDoesNotExist()
     }
 
     /** On Friday itself: the two said to be Saturday's, and what comes next is Monday's, not Saturday's done ones. */
@@ -81,8 +81,8 @@ class DoneAheadUiTest {
             settle()
             compose.onAllNodesWithText("Заранее, за сб", substring = true, ignoreCase = true).fetchSemanticsNodes().size >= 2
         }
-        compose.onNodeWithText("Понедельник, 26 октября").performScrollTo().assertExists()
-        compose.onNodeWithText("Завтра, суббота").assertDoesNotExist()
+        compose.onNodeWithText("Пн").performScrollTo().assertExists()
+        compose.onNodeWithText("Сб").assertDoesNotExist()
     }
 
     private fun show(repo: TrainingRepository) {

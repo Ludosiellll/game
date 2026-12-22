@@ -109,41 +109,6 @@ class AuditFixWeekLighterUiTest {
         assertTrue(shown("Лёгкая неделя бега") == 0)
     }
 
-    /**
-     * week-count-before-plan: the plan made on Thursday of a week with six sessions, three of them before Thursday: the
-     * line under the title counts the plan's three, not six.
-     */
-    @Test fun theWeeksCountIsOfThePlansDays() {
-        val repo = repo("ui-audit-c-week-count")
-        val thursday = monday.plusDays(3)
-        clock = at(thursday)
-        runBlocking {
-            repo.completeOnboarding(denis)
-            val p = repo.store.programNow()!!
-            val t = p.templates.first()
-            repo.store.setProgram(
-                p.copy(
-                    templates = listOf(t.copy(id = "upper_a", title = "Верх", focus = Focus.UPPER), t.copy(id = "lower_a", title = "Низ", focus = Focus.LOWER)),
-                    createdEpochDay = thursday.toEpochDay(),
-                    week = WeekPlan(
-                        listOf(
-                            DayPlan(1, listOf(PlannedSession(SessionKind.RUN_QUALITY))),
-                            DayPlan(2, listOf(PlannedSession(SessionKind.LIFT, "upper_a"))),
-                            DayPlan(3, listOf(PlannedSession(SessionKind.RUN_EASY))),
-                            DayPlan(4, listOf(PlannedSession(SessionKind.RUN_QUALITY))),
-                            DayPlan(6, listOf(PlannedSession(SessionKind.LIFT, "lower_a"), PlannedSession(SessionKind.RUN_EASY))),
-                        ),
-                        p.week.notes,
-                    ),
-                ),
-            )
-        }
-        show(repo, look = "minimal") { TodayScreen() }
-        compose.waitUntil(10_000) { settle(); shown("на этой неделе") > 0 }
-        assertTrue(shown("0 из 3 тренировок") > 0, "the plan's three sessions from Thursday")
-        assertTrue(shown("из 6 тренировок") == 0)
-    }
-
     /** plan-week-ignores-pause: a week's pause: the Plan's week says «Пауза» on each day, no sessions and no how-to. */
     @Test fun thePlansWeekSaysPauseOnPausedDays() {
         val repo = repo("ui-audit-c-plan-pause")
@@ -169,7 +134,7 @@ class AuditFixWeekLighterUiTest {
         }
         clock = at(monday.plusDays(5))
         show(repo) { TodayScreen() }
-        compose.waitUntil(10_000) { settle(); shown("Отдыхаем до") > 0 }
-        assertTrue(shown("Отдыхаем до ${shortDate(monday.plusDays(13))}") > 0, "the holiday's end")
+        compose.waitUntil(10_000) { settle(); shown("Пауза до") > 0 }
+        assertTrue(shown("Пауза до ${shortDate(monday.plusDays(13))}") > 0, "the holiday's end")
     }
 }

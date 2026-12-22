@@ -100,12 +100,12 @@ class AuditFixRunEngineUiTest {
         RunSession.gpsEnabled = true
         RunSession.publish(12_000)
         show(repo) { RunActiveScreen() }
-        assertTrue(texts("точность 5 м").isNotEmpty(), texts("GPS").toString())
-        // Under a bridge: no fix for 20 s — the last accuracy is not shown in green as if all were well.
+        // A good signal needs no word.
+        assertTrue(texts("GPS").isEmpty(), texts("GPS").toString())
+        // Under a bridge: no fix for 20 s.
         RunSession.publish(30_000)
         settle()
-        assertTrue(texts("точность 5 м").isEmpty(), texts("GPS").toString())
-        assertTrue(texts("GPS · нет сигнала").isNotEmpty(), texts("GPS").toString())
+        assertTrue(texts("GPS: нет сигнала").isNotEmpty(), texts("GPS").toString())
     }
 
     /** gaps:tight-loop-one-way */

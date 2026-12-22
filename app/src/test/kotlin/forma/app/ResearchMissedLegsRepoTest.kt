@@ -134,6 +134,20 @@ class ResearchMissedLegsRepoTest {
         assertTrue("а завтрашний тяжёлый бег тогда лёгкий или переносится во вторник" in brief, brief.lines().firstOrNull { "Пропущено" in it })
     }
 
+    /**
+     * Back after five weeks without running the first hard runs are easy ones: Monday already is, so there is nothing to
+     * choose (22 December, on Denis's own data: «в понедельник бег только лёгкий, а тяжёлый можно во вторник» over
+     * Monday's «Лёгкий бег»).
+     */
+    @Test fun nothingToChooseWhenMondaysRunIsAnEasyOneAnyway() = runBlocking<Unit> {
+        hisWeek()
+        store.setRunState(store.runStateNow().copy(returnEasy = 2))
+        assertEquals(forma.core.run.RunType.EASY, repo.runFor(SessionKind.RUN_QUALITY, nextMonday).type)
+        val c = assertNotNull(repo.catchUp(sunday))
+        assertEquals("lower_a", c.session.templateId, "the owed legs still come first")
+        assertFalse(c.beforeHard)
+    }
+
     @Test fun anEasyMondayIsEasyThatDayOnly() = runBlocking<Unit> {
         hisWeek()
         repo.chooseForLegs(sunday, move = false)

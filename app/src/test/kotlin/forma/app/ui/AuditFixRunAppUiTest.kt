@@ -265,7 +265,9 @@ class AuditFixRunAppUiTest {
         )
         shadowOf(ctx.getSystemService(LocationManager::class.java)).setLocationEnabled(true)
         shadowOf(ctx).clearStartedServices()
-        click("Старт")
+        // Pinned under the page: nothing to scroll.
+        compose.onAllNodesWithText("Старт")[0].performClick()
+        settle()
         val start = shadowOf(ctx).allStartedServices.last { it.action == RunService.ACTION_START }
         return AppJson.decodeFromString(RunWorkout.serializer(), assertNotNull(start.getStringExtra(RunService.EXTRA_WORKOUT)))
     }

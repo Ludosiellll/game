@@ -279,7 +279,7 @@ private fun RunHead(u: RunUi, locked: Boolean, onLock: () -> Unit) {
         Column(Modifier.weight(1f)) {
             BasicText(
                 if (w.isOpenEnded) "Свободный бег" else runName(w), style = T.title(22.sp), maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 22.sp, stepSize = 0.5.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 22.sp, stepSize = 0.5.sp),
             )
             if (tight && passed.isNotEmpty()) Text(passed, style = T.secondary(15.sp))
             if (signal != null) Text(signal, style = T.secondary(15.sp))

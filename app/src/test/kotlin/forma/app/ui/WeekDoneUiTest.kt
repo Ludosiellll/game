@@ -1,5 +1,9 @@
 package forma.app.ui
 
+import forma.core.run.RunResult
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -150,7 +154,7 @@ class WeekDoneUiTest {
         compose.onRoot().captureRoboImage("build/shots/carbon-today-sick.png")
         compose.onNodeWithText("Поставить паузу до 14 октября").performClick()
         settle()
-        compose.onNodeWithText("Отдыхаем до 14 октября").assertExists()
+        compose.onNodeWithText("Пауза до 14 октября").assertExists()
         // The days of the pause hold no sessions.
         show(repo) { DayScreen(monday.plusDays(1)) }
         compose.onNodeWithText("Пауза", substring = true).assertExists()
@@ -171,9 +175,6 @@ class WeekDoneUiTest {
         compose.onNodeWithText("Разбор тренировки", ignoreCase = true).performScrollTo()
         // Not a rest day: the day trained on shows as done, no rest card.
         compose.onAllNodesWithText("Сегодня отдых").assertCountEquals(0)
-        // In the week: Monday's run missed (a hollow dot), Wednesday done off plan.
-        compose.onAllNodesWithContentDescription("пропущено").assertCountEquals(1)
-        compose.onAllNodesWithContentDescription("сделано вне плана").assertCountEquals(1)
         compose.onRoot().captureRoboImage("build/shots/carbon-today-caught-up.png")
 
         show(repo) { DayScreen(monday.plusDays(1)) }
@@ -185,8 +186,36 @@ class WeekDoneUiTest {
 
         // «План» says the same of the days gone by: no lap to keep on a day that is over, and nothing of the days ahead.
         show(repo, Navigator(Screen.Plan)) { PlanScreen() }
-        compose.onAllNodesWithText("Пропущено").assertCountEquals(1)
-        compose.onAllNodesWithText("Сделано в ср", substring = true).assertCountEquals(1)
+        compose.waitUntil(10_000) { settle(); compose.onAllNodesWithText("пропущено").fetchSemanticsNodes().size == 1 }
+        compose.onAllNodesWithText("сделано в ср").assertCountEquals(1)
+        // Wednesday itself: the session, ticked.
+        compose.onAllNodesWithContentDescription("Сделано").assertCountEquals(1)
+    }
+
+    /**
+     * «План» draws the week as it stands (22 December): what was done has a tick, on a pause day too, what was missed is
+     * said in a word, and an easy run says its minutes.
+     */
+    @Test fun theWeekShowsWhatWasDoneOnAPauseDayAndTheMinutesOfAnEasyRun() {
+        val repo = repo()
+        val easy = runBlocking {
+            // Wednesday to Friday off, run on Thursday all the same: a free run of 26 minutes.
+            repo.pause(monday.plusDays(2), monday.plusDays(4))
+            at(monday.plusDays(3), 18)
+            repo.saveRun(repo.freeRun(230), RunResult(1.0, 5, 1560, distanceM = 4200.0), clock, emptyList(), monday.plusDays(3))
+            repo.runFor(SessionKind.RUN_EASY, monday.plusDays(5))
+        }
+        at(monday.plusDays(4))
+        show(repo, Navigator(Screen.Plan)) { PlanScreen() }
+        fun inDay(day: LocalDate, text: String) = compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("day:$day")), useUnmergedTree = true).fetchSemanticsNodes().size
+        compose.waitUntil(10_000) { settle(); inDay(monday, "пропущено") == 1 }
+        assertEquals(1, inDay(monday.plusDays(1), "пропущено"), "Tuesday's gym was missed too")
+        assertEquals(1, inDay(monday.plusDays(2), "Пауза"))
+        assertEquals(1, inDay(monday.plusDays(3), "Свободный бег"))
+        assertEquals(0, inDay(monday.plusDays(3), "Пауза"), "the run stands in the place of the word")
+        assertEquals(1, compose.onAllNodesWithContentDescription("Сделано").fetchSemanticsNodes().size)
+        assertEquals(1, inDay(monday.plusDays(5), "${easy.totalSeconds / 60}\u00A0мин"), "Saturday's easy run by its minutes")
+        assertEquals(1, inDay(monday.plusDays(6), "Отдых"))
     }
 
     /** A done gym session shows what was done (its sets), with the breakdown a tap away — not the next session's weights. */

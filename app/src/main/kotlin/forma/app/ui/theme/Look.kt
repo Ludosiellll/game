@@ -3,6 +3,7 @@ package forma.app.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -69,12 +70,15 @@ data class Typo(
  */
 @Immutable
 data class LinePaint(val fill: Color, val ink: Color, val onInk: Color = fill, private val control: Color? = null) {
-    /** Words that may stand back: still read at 4.5:1 on [fill]. */
-    val soft: Color get() = ink.copy(alpha = if (pale) 0.78f else 0.9f)
+    /** Words that may stand back, as far as they are still read at 4.5:1 on [fill]. */
+    val soft: Color = listOf(0.78f, 0.86f, 0.94f).map { ink.copy(alpha = it) }.firstOrNull { contrast(it.compositeOver(fill), fill) >= 4.5f } ?: ink
     /** The ground of a control on the line: a shade of the line itself. */
-    val shade: Color get() = control ?: Color.Black.copy(alpha = if (pale) 0.09f else 0.2f)
+    val shade: Color get() = control ?: Color.Black.copy(alpha = if (pale) 0.08f else 0.2f)
     private val pale: Boolean get() = ink.luminance() < 0.5f
 }
+
+/** How far apart two colours are to read one on the other, by WCAG. */
+private fun contrast(a: Color, b: Color): Float = (maxOf(a.luminance(), b.luminance()) + 0.05f) / (minOf(a.luminance(), b.luminance()) + 0.05f)
 
 /** The lines of a look: one for each gym session of the plan, in the order they are given out, and one for running. */
 @Immutable
@@ -218,10 +222,10 @@ object Looks {
         Typo(Fonts.golos, FontWeight.ExtraBold, Fonts.golos, Fonts.golos, FontWeight.ExtraBold, capsLabels = false, capsTitles = false, bigNumberScale = 1.1f),
         Color(0xFFFFFFFF).let { white ->
             Lines(
-                blue = LinePaint(Color(0xFF1F62D0), white),
+                blue = LinePaint(Color(0xFF2466D6), white),
                 yellow = LinePaint(Color(0xFFFFCB05), Color(0xFF17181A), white),
                 green = LinePaint(Color(0xFF0B7F45), white),
-                more = listOf(LinePaint(Color(0xFF8A4FD0), white), LinePaint(Color(0xFF007C86), white), LinePaint(Color(0xFF8F5B2E), white)),
+                more = listOf(LinePaint(Color(0xFF8A4FD0), white), LinePaint(Color(0xFF007C86), white), LinePaint(Color(0xFF946034), white)),
                 run = LinePaint(Color(0xFFD0312D), white),
             )
         },

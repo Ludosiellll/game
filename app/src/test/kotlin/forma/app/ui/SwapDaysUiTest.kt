@@ -10,6 +10,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -169,25 +170,27 @@ class SwapDaysUiTest {
         show(repo) { TodayScreen() }
         waitFor("Низ", exact = true)
         assertTrue(has("Лёгкий бег"), "Saturday's easy run is today's")
-        assertFalse(has("Верх · А"), "the upper body went to Saturday")
+        fun top(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().minOf { it.positionInRoot.y }
+        waitFor("Сб", exact = true)
+        assertTrue(top("Низ") < top("Сб") && top("Сб") <= top("Верх"), "the upper body went to Saturday: it stands among the days ahead")
         // Saturday's screen: the hard run and «Верх · А».
         show(repo) { DayScreen(saturday) }
-        waitFor("Верх · А")
+        waitFor("Верх", exact = true)
         assertFalse(has("Низ", exact = true), "the leg day is Thursday's this week")
         // Thursday's own screen, and the next week's Thursday as planned.
         show(repo) { DayScreen(thursday) }
         waitFor("Низ", exact = true)
-        assertFalse(has("Верх · А"))
+        assertFalse(has("Верх", exact = true))
         show(repo) { DayScreen(thursday.plusWeeks(1)) }
-        waitFor("Верх · А")
+        waitFor("Верх", exact = true)
         // «Дальше по плану» on Friday, a rest day after Thursday's sessions: Saturday with «Верх · А».
         add(repo, thursday, Kind.LIFT, "lower_a")
         add(repo, thursday, Kind.RUN, "EASY")
         at(friday)
         show(repo) { TodayScreen() }
-        waitFor("Дальше по плану")
-        assertTrue(has("Завтра, суббота"))
-        assertTrue(has("Верх · А"), "tomorrow is the upper body and the hard run")
+        waitFor("Сб", exact = true)
+        assertTrue(has("Верх", exact = true), "tomorrow is the upper body and the hard run")
+        assertFalse(has("Низ", exact = true), "the leg day is done")
     }
 
     @Test fun thePlanSaysTheSwapAndTakesItBack() {
@@ -209,7 +212,7 @@ class SwapDaysUiTest {
         waitFor("На этой неделе четверг и суббота поменяны местами.")
         assertFalse(has("Вернуть", exact = true), "Thursday's «Низ» is done: the days stay")
         // The week's list is the week as it stands: Thursday's row is «Низ», done — with Monday's run and Tuesday's gym.
-        assertEquals(3, compose.onAllNodesWithText("Сделано").fetchSemanticsNodes().size)
+        assertEquals(3, compose.onAllNodesWithContentDescription("Сделано").fetchSemanticsNodes().size)
         assertEquals(listOf(DaySwap(monday.toEpochDay(), 4, 6)), runBlocking { repo.store.settingsNow().daySwaps })
     }
 }
