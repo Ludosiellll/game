@@ -100,7 +100,7 @@ class IdealPlanTest {
         val ids = a.changes.map { it.id }
         // His own swap stays, and nothing hard and unusual is pushed on him — said why, not proposed.
         assertTrue(ids.none { it.startsWith("oneleg") || it == "add:nordic" } && "add:seated_calf" in ids, ids.toString())
-        assertTrue(a.held.any { "это твой выбор, обратно не предлагаю" in it }, a.held.toString())
+        assertTrue(a.held.any { "обратно не предлагаю" in it }, a.held.toString())
         assertTrue(a.held.any { it.startsWith("Нордические сгибания не предлагаю") }, a.held.toString())
         val chest = a.changes.first { it.id.startsWith("vol:CHEST") }
 
@@ -214,16 +214,18 @@ class IdealPlanTest {
             }
         }
         compose.waitUntil(10_000) { settle(); compose.onAllNodes(hasText("Что можно улучшить", ignoreCase = true)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("+ Подъём на носки сидя · 3 × 12–20").assertExists()
-        compose.onNodeWithText("камбаловидная мышца", substring = true).assertExists()
-        compose.onNodeWithText("это твой выбор, обратно не предлагаю", substring = true).performScrollTo().assertExists()
+        compose.onNodeWithText("+ Подъём на носки сидя · 3×12–20").assertExists()
+        compose.onNodeWithText("мышца под икроножной", substring = true).assertExists()
+        compose.onNodeWithText("Что не предлагаю сейчас").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText("обратно не предлагаю", substring = true).performScrollTo().assertExists()
         // Nothing ticked: nothing to take.
         compose.onNodeWithText("Отметь, что взять", ignoreCase = true).performScrollTo().assertExists()
         // «Не предлагать» on the soleus: gone, kept, can come back.
         compose.onAllNodesWithText("Не предлагать")[0].performScrollTo().performClick()
-        compose.waitUntil(10_000) { settle(); compose.onAllNodes(hasText("Скрыто по твоей просьбе: 1", substring = true, ignoreCase = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { settle(); compose.onAllNodes(hasText("Показать скрытые (1)", substring = true, ignoreCase = true)).fetchSemanticsNodes().isNotEmpty() }
         assertTrue("add:seated_calf" in runBlocking { repo.store.settingsNow() }.adviceHidden)
-        compose.onNodeWithText("+ Подъём на носки сидя · 3 × 12–20").assertDoesNotExist()
+        compose.onNodeWithText("+ Подъём на носки сидя · 3×12–20").assertDoesNotExist()
         compose.onNodeWithText("Жим гантелей на наклонной: 3 → 4 подхода").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("Принять выбранные (1)", ignoreCase = true).performScrollTo().performClick()
@@ -232,7 +234,7 @@ class IdealPlanTest {
         assertEquals(4, s.sets["db_incline"])
         assertEquals("leg_ext", s.swaps["bulgarian"])
         assertTrue(s.added.isEmpty(), s.added.toString())
-        compose.waitUntil(10_000) { settle(); compose.onAllNodes(hasText("Принято: 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { settle(); compose.onAllNodes(hasText("Принято изменений: 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** Pictures of the screen for the eye (build/shots): the changes, a ticked one with its options, the week, the sets table. */
@@ -249,16 +251,16 @@ class IdealPlanTest {
         compose.onNodeWithText("Жим гантелей на наклонной: 3 → 4 подхода").performScrollTo().performClick()
         settle()
         compose.onRoot().captureRoboImage("build/shots/carbon-ideal-2.png")
-        compose.onNodeWithText("Что не предлагаю сейчас", ignoreCase = true).performScrollTo()
+        compose.onNodeWithText("Что не предлагаю сейчас", ignoreCase = true).performScrollTo().performClick()
         settle()
         compose.onRoot().captureRoboImage("build/shots/carbon-ideal-held.png")
-        compose.onNodeWithText("Неделя в зале", ignoreCase = true).performScrollTo()
+        compose.onNodeWithText("Неделя с изменениями", ignoreCase = true).performScrollTo()
         settle()
         compose.onRoot().captureRoboImage("build/shots/carbon-ideal-3.png")
         compose.onNodeWithText("Подходы в неделю на мышцу", ignoreCase = true).performScrollTo()
         settle()
         compose.onRoot().captureRoboImage("build/shots/carbon-ideal-4.png")
-        compose.onNodeWithText("Что уже хорошо", ignoreCase = true).performScrollTo()
+        compose.onNodeWithText("Что уже хорошо", ignoreCase = true).performScrollTo().performClick()
         settle()
         compose.onRoot().captureRoboImage("build/shots/carbon-ideal-5.png")
     }

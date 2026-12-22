@@ -164,6 +164,8 @@ object Progression {
     private const val CALIBRATION_RIR = 2
     private const val TOP_RIR = 1
     private const val FLOOR = 0.85
+    /** A first set this close to the plan's weight, its reps made, is the way up to it; lighter ones are a warm-up. */
+    private const val RAMP = 0.8
     /** Reps beyond the top of the range allowed while the next weight is out of reach. */
     private const val OVERFLOW = 4
     /** Reps to failure with the body alone from which an assisted exercise gets no help: sets of three, two in reserve. */
@@ -272,7 +274,14 @@ object Progression {
                 val load = effectiveLoad(ex, weight, bodyWeight)
                 val raw = toWeight(ex, load * factor, bodyWeight)
                 weight = down(ex, weight, raw, lowest)
-                if (heldAtBody(weight, raw)) reps = repsAt(ex, known!! * factor, weight, rir, bodyWeight, reps)
+                // By the better of the estimate and the reps held before the break: a weight comes down with its reps kept,
+                // not to what a careful estimate leaves (Егор, 22.12: 5, 5, 5 came back as 2 after seventeen days).
+                if (heldAtBody(weight, raw)) reps = repsAt(ex, max(known!!, OneRm.estimate(load, reps, rir)) * factor, weight, rir, bodyWeight, reps)
+                // Reps held below the range at the weight before the break: with less on, up to the range as far as the
+                // estimate has them (92 × 5 of an 8–10 range came back as 84 × 5 where 84 × 8 was there).
+                else if (reps < spec.repMin && e1rm != null && e1rm > 0 && weight < state.weight!! - 1e-9) {
+                    reps = max(reps, repsAt(ex, e1rm * factor, weight, rir, bodyWeight, spec.repMin))
+                }
                 // Where a session that keeps the progress (a lighter one, the taper) goes on from ([Prescription.afterBreak]).
                 afterBreak = weight
             }
@@ -477,10 +486,17 @@ object Progression {
         // the lowest weight they all reached is what was done, and what the reps are read against.
         val planned = done.filter { it.reps > 0 }.take(p.sets)
         val tol = ex.stepAt(p.weight) / 2
-        val lighter = planned.count { it.weight < p.weight - tol }
+        // The way up to the weight: a first set a little lighter with its reps made, and every set after it at the plan or
+        // above it. No miss of the plan's weight — it was reached (Denis, 18.12: 60 × 11 «ещё 4», 84 × 5, 76 × 8 «ещё 3»
+        // on 68 × 8 was «недобор», and 68 × 8 again).
+        val ramp = if (planned.size > 1 && planned[0].weight < p.weight - tol && planned[0].reps >= p.reps &&
+            effectiveLoad(ex, planned[0].weight, bodyWeight) >= effectiveLoad(ex, p.weight, bodyWeight) * RAMP &&
+            planned.drop(1).all { it.weight >= p.weight - tol }
+        ) 1 else 0
+        val lighter = planned.count { it.weight < p.weight - tol } - ramp
         // Not the weight most of the sets reached: tried on Denis's 85, 90, 90 and dropped — in the simulated lifters,
         // whoever over-rates the reserve then missed 15–20 % of the sets (the in-session hint takes him to 90 anyway).
-        val w = if (lighter == 0 && planned.isNotEmpty()) max(p.weight, floorTo(planned.minOf { it.weight }, ex.stepAt(p.weight), ex.stepFrom)) else p.weight
+        val w = if (lighter == 0 && planned.isNotEmpty()) max(p.weight, floorTo(planned.drop(ramp).minOf { it.weight }, ex.stepAt(p.weight), ex.stepFrom)) else p.weight
         // The weight of this session is where progress goes on from: heavier sets credited, and a weight the plan made
         // lighter (back after a break) kept — a session held there (fewer sets, stopped early) did not jump back to the
         // weight before the break next time (+15–22 % after a shaky first session back).
@@ -496,7 +512,7 @@ object Progression {
             ?.let { floorTo(toWeight(ex, OneRm.loadFor(it, target, p.rir) * FLOOR, bodyWeight), step, ex.stepFrom) }
         fun floored(x: Double) = if (floor != null) max(x, min(floor, w)) else x
 
-        if (lighter == planned.size) {
+        if (lighter > 0 && lighter == planned.size) {
             // Every set lighter than the plan: once, the plan stays (another day, plates missing). Again, with the sets
             // saying the plan is out of reach, it comes to what they support, −10 % at most: the plan stood at 70 for
             // whoever did 65 × 9 to failure every time, and never met him.
@@ -512,6 +528,17 @@ object Progression {
                 // do, to what the sets support at it — dips with 15 kg of help instead of 7.5, again and again, kept 7.5 × 17
                 // where 14.7 were there to failure.
                 val r = max(1, min(target, kotlin.math.floor(OneRm.rtfAt(e1rm, effectiveLoad(ex, w, bodyWeight)) - p.rir + 1e-9).toInt()))
+                // Below the range, though, it is the weight that comes down, whatever the weeks' best says: lighter twice in
+                // a row is the weight he picks himself (92 × 7 planned, 85 × 8 and 80 × 9 done — the plan said 92 × 5 where
+                // the range is 8–10).
+                if (r < spec.repMin) {
+                    val fits = floorTo(supported(e1rm, spec.repMin, p.rir), step, ex.stepFrom)
+                    val down = max(lowest, max(fits, floorTo(lighter(ex, w, bodyWeight), step, ex.stepFrom)))
+                    if (down < w - 1e-9) {
+                        val there = max(1, min(spec.repMin, kotlin.math.floor(OneRm.rtfAt(e1rm, effectiveLoad(ex, down, bodyWeight)) - p.rir + 1e-9).toInt()))
+                        if (there > r) return Evaluation(SlotState(down, there, 0, 0, sessions, false, cutFrom = w, cutReps = planned.first().reps), Outcome.Reduce(w, down, there), e1rm)
+                    }
+                }
                 if (r < target) {
                     return Evaluation(SlotState(w, r, 0, 0, sessions, false, cutFrom = state.cutFrom, cutReps = state.cutReps), Outcome.LowerReps(w, target, r), e1rm)
                 }
@@ -540,6 +567,10 @@ object Progression {
             return Evaluation(state.copy(sessions = sessions), Outcome.Hold(w, target, HoldReason.FEWER_SETS), e1rm)
         }
         val hitAll = allAtTarget
+        // Reached on the way up and heavier than planned: that weight is the progress, its reps are the next target.
+        if (hitAll && ramp > 0 && w > p.weight + tol) {
+            return Evaluation(SlotState(w, target, 0, 0, sessions, state.linear), Outcome.AddWeight(p.weight, w, target), e1rm)
+        }
         // The block's first week asked for more in reserve: a rep or two short of the target is following it, not a miss —
         // the weight and the target stay (before, this lowered the reps or the weight of whoever did as told). Further
         // short than that is a miss as in any week.
@@ -628,6 +659,13 @@ object Progression {
             // sessions, then progress continues through reps — the gentler step.
             val rated = if (top != null) top.rir != null else regular.all { it.rir != null }
             val stuck = spare != null && spare <= 0
+            // More reps than asked in every set are done already, whatever was left at the end: 8, 8 and 7 to failure on
+            // 75 × 6 was «снова 75 × 6» — less than each of his sets.
+            val least = planned.drop(ramp).minOf { it.reps }
+            if (stuck && least > target && target < spec.repMax) {
+                val r = min(spec.repMax, least)
+                return Evaluation(SlotState(w, r, 0, 0, sessions, state.linear).keepingCut(w), Outcome.AddReps(w, target, r), e1rm)
+            }
             if (stuck && state.steady < (if (rated) 2 else 1)) {
                 return Evaluation(state.copy(stalls = 0, misses = 0, sessions = sessions, steady = state.steady + 1),
                     Outcome.Hold(w, target, HoldReason.CONSOLIDATE), e1rm)

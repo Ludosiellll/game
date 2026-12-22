@@ -52,14 +52,20 @@ object T {
         fontFamily = F.type.display, fontWeight = F.type.displayWeight,
         fontSize = if (F.type.mega) 46.sp else if (F.type.capsTitles) 52.sp else 32.sp,
         lineHeight = if (F.type.mega) 46.sp else if (F.type.capsTitles) 48.sp else 38.sp,
-        letterSpacing = if (F.type.mega) (-0.045).em else (-0.02).em, color = F.c.text,
+        letterSpacing = (-0.02).em, color = F.c.text,
     )
 
     @Composable @ReadOnlyComposable
     fun title(size: TextUnit = 24.sp): TextStyle = TextStyle(
         fontFamily = F.type.display, fontWeight = F.type.displayWeight,
         fontSize = if (F.type.capsTitles) size * 1.35 else size, lineHeight = if (F.type.capsTitles) size * 1.3 else size * 1.15,
-        letterSpacing = if (F.type.mega) (-0.035).em else (-0.01).em, color = F.c.text,
+        letterSpacing = if (F.type.mega) 0.005.em else (-0.01).em, color = F.c.text,
+    )
+
+    /** The heading of a part of the screen, on the page itself ([forma.app.ui.components.SectionLabel]). */
+    @Composable @ReadOnlyComposable
+    fun heading(): TextStyle = TextStyle(
+        fontFamily = F.type.text, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, lineHeight = 24.sp, color = F.c.text,
     )
 
     @Composable @ReadOnlyComposable
@@ -73,8 +79,8 @@ object T {
     /** Small label; in capital-label looks it is uppercase with tracking (apply [labelText] to the string). */
     @Composable @ReadOnlyComposable
     fun label(): TextStyle = TextStyle(
-        fontFamily = F.type.text, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp,
-        letterSpacing = if (F.type.capsLabels) 0.12.em else 0.02.em, color = F.c.text2,
+        fontFamily = F.type.text, fontWeight = if (F.type.capsLabels) FontWeight.ExtraBold else FontWeight.Bold, fontSize = if (F.type.capsLabels) 11.sp else 13.sp,
+        letterSpacing = if (F.type.capsLabels) 0.12.em else 0.sp, color = F.c.text2,
     )
 
     /** Numbers: weights, reps, times. Tabular figures so digits don't jump. */
@@ -99,7 +105,9 @@ fun titleText(s: String): String = if (F.type.capsTitles || F.type.mega) s.upper
 @Composable @ReadOnlyComposable
 fun numText(s: String, base: TextStyle): AnnotatedString {
     // Relative sizes, so text that shrinks to fit (auto-size) keeps its proportions.
-    val unit = SpanStyle(fontFamily = F.type.text, fontWeight = FontWeight.SemiBold, fontSize = 0.62.em)
+    // Beside small figures the unit keeps to 12 sp: at 0.62 of 13–15 sp «кг» and «круг» were 8–9 sp (22 December).
+    val size = if (base.fontSize.isSp) base.fontSize.value else 24f
+    val unit = SpanStyle(fontFamily = F.type.text, fontWeight = FontWeight.SemiBold, fontSize = maxOf(0.62f, minOf(1f, 12f / size)).em)
     val sep = SpanStyle(fontFamily = F.type.text, fontWeight = FontWeight.Medium, fontSize = 0.8.em)
     // Words without numbers ("Без зала", "вес подбираем") are plain text at full size.
     if (s.none { it.isDigit() }) return buildAnnotatedString { withStyle(SpanStyle(fontFamily = F.type.text)) { append(s) } }

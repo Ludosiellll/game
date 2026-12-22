@@ -84,6 +84,7 @@ import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.PrimaryButton
 import forma.app.ui.components.RoundIcon
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.StatTile
 import forma.app.ui.components.Stepper
@@ -317,12 +318,7 @@ private fun RunSetupBody(workout: RunWorkout, ready: Boolean, where: (@Composabl
             }
         }
         if (workout.note.isNotEmpty()) {
-            var how by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-            Text(
-                if (how) "Скрыть" else "Как бежать ›", style = T.body(15.sp, FontWeight.SemiBold).copy(color = F.c.accent),
-                modifier = Modifier.clickable(onClickLabel = if (how) "Скрыть" else "Как бежать") { how = !how }.padding(vertical = 4.dp),
-            )
-            if (how) Text(workout.note, style = T.body(15.sp).copy(color = F.c.text2))
+            forma.app.ui.components.Fold("Как бежать") { Text(workout.note, style = T.body(15.sp)) }
         }
         if (workout.isOpenEnded) {
             Text(
@@ -333,7 +329,7 @@ private fun RunSetupBody(workout: RunWorkout, ready: Boolean, where: (@Composabl
             val lapM = workout.lapMeters
             NumberField(
                 targetText, { targetText = it },
-                if (lapM != null) "Цель круга (если хочешь)" else "Цель темпа (если хочешь)",
+                if (lapM != null) "Цель круга (необязательно)" else "Цель темпа (необязательно)",
                 if (lapM != null) "с" else "мин/км",
                 keyboard = if (lapM != null) KeyboardType.Decimal else KeyboardType.Text,
                 placeholder = if (lapM != null) "75" else "5:30",
@@ -428,14 +424,14 @@ internal fun LapLengthCard(set: Int?, measured: Int?) {
     FCard(gap = 8.dp, outline = if (done) null else F.c.accent) {
         SectionLabel("Длина круга", color = if (done) F.c.good else F.c.accent)
         if (done) {
-            Text("Круг — $measured\u00A0м.", style = T.body(15.sp))
+            Text("Круг $measured\u00A0м.", style = T.body(15.sp))
         } else {
             Text(
                 "По GPS твой круг ≈ $measured\u00A0м, а в настройках $set\u00A0м. Поэтому цели круга на $pct\u00A0% " +
                     "${if (set > measured) "медленнее" else "быстрее"} нужного, а дистанция ${if (set > measured) "завышена" else "занижена"}.",
                 style = T.body(15.sp),
             )
-            Text("Это длина по линии, где ты бежишь. Если бегаешь всегда там же, поставь её.", style = T.secondary(13.sp))
+            Text("Если бегаешь всегда там же, поставь новую длину.", style = T.secondary(13.sp))
             PrimaryButton("Поставить $measured\u00A0м", { scope.launch { repo.setLapMeters(measured) } }, Modifier.fillMaxWidth())
         }
     }
@@ -463,19 +459,20 @@ private fun BatteryCard() {
     val xiaomi = xiaomi()
     FCard(gap = 8.dp) {
         Text(
-            "Телефон может усыпить таймер с выключенным экраном" + (if (xiaomi) ", на Xiaomi особенно" else "") +
-                ". Разреши Splity работать без ограничений батареи" + (if (xiaomi) " и включи ей автозапуск." else "."),
-            style = T.body(14.sp),
+            "Телефон может остановить таймер, когда экран погаснет. Разреши Splity работать в фоне" +
+                (if (xiaomi) " и включи автозапуск." else "."),
+            style = T.body(15.sp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GhostButton("Без ограничений", {
+            GhostButton("Разрешить", {
                 // The Google Play build may not ask for the exemption itself: the list of apps, where the app is switched.
                 if (forma.app.BuildConfig.SELF_UPDATE) open(
                     android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, ("package:" + context.packageName).toUri()),
                     android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
                 ) else open(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }, Modifier.weight(1f))
-            GhostButton(if (xiaomi) "Автозапуск" else "Настройки", { open(autostartIntent()) }, Modifier.weight(1f))
+            // Only where the phone has such a list: elsewhere this led to the app's page in the settings, with nothing to do there.
+            if (xiaomi) GhostButton("Включить автозапуск", { open(autostartIntent()) }, Modifier.weight(1f))
         }
     }
 }
@@ -490,8 +487,8 @@ private fun AutostartRow(onDone: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Включи для Splity автозапуск: без него Xiaomi не вернёт пробежку, если закроет приложение.", style = T.secondary(13.sp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GhostButton("Автозапуск", { openFirst(context, autostartIntent()) }, Modifier.weight(1f), height = 40.dp)
-            GhostButton("Уже включён", onDone, Modifier.weight(1f), color = F.c.text2, height = 40.dp)
+            GhostButton("Включить", { openFirst(context, autostartIntent()) }, Modifier.weight(1f))
+            GhostButton("Уже включён", onDone, Modifier.weight(1f), color = F.c.text2)
         }
     }
 }
@@ -528,7 +525,7 @@ internal fun groupSegments(w: RunWorkout): List<Triple<String, String, String?>>
             RunType.TEMPO -> "Темповые отрезки"
             RunType.GOAL_PACE -> "Отрезки"
             RunType.RUN_WALK -> "Бег"
-            RunType.TEST -> if (w.testMeters != null) "Забег" else "Контрольный отрезок"
+            RunType.TEST -> if (w.testMeters != null) "Забег" else "Контрольный забег"
             else -> "Бег"
         }
         val detail = if (same && works.size > 1) "${works.size} × ${len(works.first())}" else works.joinToString(" + ") { len(it) }
@@ -630,7 +627,7 @@ fun RunActiveScreen() {
                             acc <= 15 -> "GPS · точность ${acc.roundToInt()} м"
                             else -> "GPS · слабый сигнал (${acc.roundToInt()} м)"
                         },
-                        style = T.secondary(12.sp).copy(color = if (u.gps && (acc ?: 99f) <= 15) F.c.good else F.c.text2),
+                        style = T.secondary(13.sp).copy(color = if (u.gps && (acc ?: 99f) <= 15) F.c.good else F.c.text2),
                     )
                 }
                 RoundIcon(Ic.lock, if (locked) "Разблокировать экран" else "Заблокировать экран", { locked = !locked }, fill = if (locked) F.c.accent else null, tint = if (locked) F.c.onAccent else F.c.text)
@@ -702,9 +699,9 @@ fun RunActiveScreen() {
             if (!waiting) forma.core.run.RunTimeline.stride(w, tl.totalElapsed)?.let { st ->
                 Banner(
                     when {
-                        st.on -> "Ускорение ${st.n} из ${st.of} · ещё ${st.left} с · не в полную силу"
-                        st.n == 1 -> "Через ${st.left} с ускорения: ${st.of} по ${forma.core.run.RunTimeline.STRIDE_SEC} с, между ними трусца"
-                        else -> "Трусца · ускорение ${st.n} из ${st.of} через ${st.left} с"
+                        st.on -> "Ускорение ${st.n} из ${st.of} · ещё ${st.left}\u00A0с · не в полную силу"
+                        st.n == 1 -> "Через ${st.left}\u00A0с ускорения: ${st.of} по ${forma.core.run.RunTimeline.STRIDE_SEC}\u00A0с, между ними трусца"
+                        else -> "Трусца · ускорение ${st.n} из ${st.of} через ${st.left}\u00A0с"
                     },
                     if (st.on) F.c.accent else F.c.endurance, icon = Ic.run,
                 )
@@ -800,7 +797,7 @@ fun RunActiveScreen() {
         Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // On a stadium «Круг» is the lowest and largest, the pause and the stop above it, small and dark (23 November: a
             // white pause circle 12 dp under the white lap bar looked alike in glare; a thumb landing low paused instead).
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (lapM != null) 8.dp else 16.dp), modifier = Modifier.fillMaxWidth()) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (!w.isOpenEnded && seg != null) {
                         // Held, everywhere: the phone is in the hand, and a stray tap threw away the warm-up, or in the cool-down
@@ -830,7 +827,9 @@ fun RunActiveScreen() {
                 val toggle = { RunService.send(context, if (paused) RunService.ACTION_RESUME else RunService.ACTION_PAUSE) }
                 val tint = if (locked) F.c.text3 else if (lapM != null) F.c.text else if (F.c.dark) F.c.bg else Color.White
                 Box(
-                    Modifier.size(if (lapM != null) 72.dp else 96.dp).clip(if (F.shape.pill) CircleShape else RoundedCornerShape(F.shape.radius))
+                    // Held, the pause is a word in a pill like its neighbours: in the circle «удерживай» lost its edges.
+                    (if (holdPause) Modifier.size(width = 104.dp, height = 52.dp).clip(RoundedCornerShape(if (F.shape.pill) 26.dp else F.shape.radiusSmall))
+                    else Modifier.size(if (lapM != null) 72.dp else 96.dp).clip(if (F.shape.pill) CircleShape else RoundedCornerShape(F.shape.radius)))
                         .background(if (locked || lapM != null) F.c.surface2 else F.c.endurance)
                         .semantics { contentDescription = if (paused) "Продолжить" else "Пауза" }
                         .combinedClickable(
@@ -840,10 +839,11 @@ fun RunActiveScreen() {
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(if (paused) Ic.play else Ic.pause, null, tint = tint, modifier = Modifier.size(if (holdPause) 30.dp else 36.dp))
-                        if (holdPause) Text("удерживай", style = T.body(10.sp, FontWeight.Bold).copy(color = tint))
-                    }
+                    if (holdPause) BasicText(
+                        "Пауза\nудерживай", Modifier.padding(horizontal = 8.dp),
+                        style = T.body(12.sp, FontWeight.Bold).copy(color = tint, lineHeight = 1.15.em, textAlign = TextAlign.Center),
+                        maxLines = 2, autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+                    ) else Icon(if (paused) Ic.play else Ic.pause, null, tint = tint, modifier = Modifier.size(36.dp))
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     Box(
@@ -895,7 +895,7 @@ fun RunActiveScreen() {
             if (locked) {
                 Text(
                     if (lapM != null) "Заблокировано всё, кроме «Круг»" else "Экран заблокирован от случайных нажатий",
-                    style = T.secondary(12.sp), modifier = Modifier.align(Alignment.CenterHorizontally),
+                    style = T.secondary(13.sp), modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
             }
         }
@@ -1005,12 +1005,13 @@ fun LapsCard(laps: List<Lap>, test: Boolean) {
             Hairline()
             Text(
                 (if (full.size >= 2) "Круги от ${Ru.lap(full.min())} до ${Ru.lap(full.max())}. " else "") +
-                    "Оранжевый значит слишком быстрое начало. Во второй половине можно быстрее, если есть силы.",
-                style = T.secondary(12.sp), modifier = Modifier.padding(top = 10.dp),
+                    "Оранжевый: начало слишком быстрое.",
+                style = T.secondary(13.sp), modifier = Modifier.padding(top = 10.dp),
             )
-        } else if (laps.any { it.verdict != null }) {
+        } else if (laps.groupBy { it.rep }.any { (rep, ls) -> (rep == null || ls.size > 1) && ls.any { it.verdict != null } }) {
+            // Only where the laps stand in a row by colour alone; a rep of one lap has the word under it.
             Hairline()
-            Text("Зелёный значит в темпе, оранжевый быстрее, красный медленнее.", style = T.secondary(12.sp), modifier = Modifier.padding(top = 10.dp))
+            Text("Зелёный: в темпе. Оранжевый: быстрее. Красный: медленнее.", style = T.secondary(13.sp), modifier = Modifier.padding(top = 10.dp))
         }
     }
 }
@@ -1047,14 +1048,14 @@ private fun LapLine(laps: List<Lap>) {
             withStyle(androidx.compose.ui.text.SpanStyle(color = colors[i])) { append((if (l.rough) "≈" else "") + Ru.lap(l.seconds).removeSuffix(" с")) }
         }
     }
-    Text(text, style = T.number(14.sp, FontWeight.SemiBold))
+    Text(text, style = T.number(14.sp, FontWeight.SemiBold).copy(lineHeight = 22.sp))
 }
 
 @Composable
 private fun Metric(value: String, label: String, modifier: Modifier, align: Alignment.Horizontal) {
     Column(modifier, horizontalAlignment = align) {
         NumText(value, style = T.number(24.sp))
-        Text(label, style = T.secondary(11.sp))
+        Text(label, style = T.secondary(12.sp))
     }
 }
 
@@ -1218,7 +1219,7 @@ fun RunDoneScreen(workoutId: Long) {
                 FCard(gap = 4.dp) {
                     Toggle(
                         "Сверх плана +${Ru.clock(over)}",
-                        if (countExtra) "Засчитать: если было легко, следующая станет длиннее" else "Не считать: например, телефон просто остался включённым",
+                        if (countExtra) "Считается. Если было легко, следующая станет длиннее" else "Не считается",
                         countExtra,
                     ) { countExtra = it }
                 }
@@ -1247,8 +1248,8 @@ fun RunDoneScreen(workoutId: Long) {
                 )
                 Text(
                     when {
-                        reps > w.reps -> "Больше плана. Если было не тяжелее задуманного, в следующий раз прибавим сильнее."
-                        reps == w.reps -> "Ровно по плану. Если было больше, нажми «+»."
+                        reps > w.reps -> "Больше плана. Если было нетяжело, в следующий раз прибавим."
+                        reps == w.reps -> "Ровно по плану."
                         else -> "Меньше плана. Повторим эту тренировку."
                     },
                     style = T.secondary(13.sp),
@@ -1260,8 +1261,8 @@ fun RunDoneScreen(workoutId: Long) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { (1..5).forEach { v -> Chip("$v", rpe == v, { rpe = v }, Modifier.weight(1f), minWidth = 0.dp) } }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { (6..10).forEach { v -> Chip("$v", rpe == v, { rpe = v }, Modifier.weight(1f), minWidth = 0.dp) } }
             Text(
-                Texts.RPE.firstOrNull { it.first == rpe }?.second ?: "Выбери оценку от 1 до 10.",
-                style = T.secondary(14.sp).copy(color = if (rpe == 0) F.c.warn else F.c.text2),
+                Texts.RPE.firstOrNull { it.first == rpe }?.second ?: "1 легко, 10 на пределе",
+                style = T.secondary(14.sp),
             )
             PrimaryButton(if (saving) "Сохраняю…" else if (rpe == 0) "Сначала оценка" else "Сохранить", {
                 if (saving || rpe == 0) return@PrimaryButton
@@ -1340,8 +1341,7 @@ fun RunDoneScreen(workoutId: Long) {
                 savedRun?.let { runCatching { forma.app.data.AppJson.decodeFromString(RunWorkout.serializer(), it.planJson) }.getOrNull() }
             }
             // «Что изменилось в плане», as in «История»: «Дальше по плану» below is the next day's session.
-            SectionLabel("Что изменилось в плане")
-            FCard(gap = 0.dp) {
+            Section("Что изменилось в плане", gap = 0.dp) {
                 s.second.outcomes.forEachIndexed { i, o ->
                     if (i > 0) Hairline()
                     Text(Texts.run(o, plan = savedPlan), style = T.body(15.sp), modifier = Modifier.padding(vertical = 12.dp))
@@ -1349,7 +1349,7 @@ fun RunDoneScreen(workoutId: Long) {
                 if (s.second.outcomes.isEmpty()) Text("Пробежка записана в историю.", style = T.body(15.sp), modifier = Modifier.padding(vertical = 12.dp))
             }
             LapsCard(s.second.laps, test = s.second.outcomes.any { it is forma.core.run.RunOutcome.TestTime || it is forma.core.run.RunOutcome.TestFromPart || it is forma.core.run.RunOutcome.TestStopped })
-            // No «Нагрузка: 345 (оценка × минуты)» here: the number is in «История», how it adds up in «Прогресс».
+            // No «Нагрузка: 345 (оценка × минуты)» here: how the load adds up is in «Прогресс».
             NextPlannedCard(forma.app.ui.rememberToday(repo))
             NextToday { nav.tab(Screen.Today) }
         }

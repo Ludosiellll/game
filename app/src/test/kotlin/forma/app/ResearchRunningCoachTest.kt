@@ -144,7 +144,7 @@ class ResearchRunningCoachTest {
         assertEquals(CoachActions.Mode.CONFIRM, r.mode)
         assertTrue("«3 × 3 круга»" in r.text, r.text)
         assertTrue("разминка 9 мин, заминка 5 мин" in r.text, r.text)
-        assertTrue("27\u00A0мин на всю пробежку, это 110\u00A0% самой длинной за месяц, поэтому она короче." in r.text, r.text)
+        assertTrue("27\u00A0мин на всю пробежку, это на 10\u00A0% больше самой длинной за месяц, поэтому она короче." in r.text, r.text)
         CoachActions.make(repo, r)
         val run = assertNotNull(store.settingsNow().coachRun).workout
         assertEquals(3, run.reps)

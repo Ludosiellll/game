@@ -8,8 +8,8 @@ import kotlin.math.roundToInt
 /** The load numbers in words, with this person's own numbers in them. */
 object LoadExplain {
     /** What one unit of load is. */
-    const val UNITS = "Нагрузка тренировки = её тяжесть (от 1 до 10, ставишь в конце) × минуты. Час лёгкого бега на 4 — это 240, " +
-        "час в зале на 7 — 420. Само число мало что говорит. Важно, больше оно или меньше твоей обычной нагрузки."
+    const val UNITS = "Нагрузка тренировки — это её оценка от 1 до 10, умноженная на минуты. Час лёгкого бега на 4 даёт 240, " +
+        "час в зале на 7 даёт 420."
 
     private fun r(x: Double) = x.roundToInt()
 
@@ -23,13 +23,12 @@ object LoadExplain {
         val f = s.today.fitness
         val trend = when {
             s.fitnessChange == null -> ""
-            s.fitnessChange > 5 -> " За 4 недели ${Ru.pct(s.fitnessChange)}: растёт, тело привыкает к большей нагрузке."
-            s.fitnessChange < -5 -> " За 4 недели ${Ru.pct(s.fitnessChange)}: снижается, тренировок меньше, чем раньше. Так бывает из-за разгрузки, пропусков или болезни."
-            else -> " За 4 недели почти не изменилась (${Ru.pct(s.fitnessChange)}), нагрузка ровная."
+            s.fitnessChange > 5 -> " За 4 недели ${Ru.pct(s.fitnessChange)}."
+            s.fitnessChange < -5 -> " За 4 недели ${Ru.pct(s.fitnessChange)}, тренировок стало меньше."
+            else -> " За 4 недели почти не изменилась."
         }
         val early = if (!s.history) " Пока тренировок мало, число примерное. Оно уточнится за 2–3 недели." else ""
-        return "Тренированность ${r(f)} — сколько нагрузки ты привык переносить. Это средняя нагрузка за последние ~6 недель, около ${n(f * 7)} в неделю. " +
-            "Растёт медленно, от регулярных тренировок, и так же медленно уходит.$trend$early"
+        return "Тренированность ${r(f)}, это твоя обычная нагрузка в день за последние 6\u00A0недель, около ${n(f * 7)} в неделю.$trend$early"
     }
 
     /**
@@ -40,18 +39,16 @@ object LoadExplain {
         val d = s.today
         val vs = when {
             d.fitness < 1e-6 -> ""
-            d.formPct < -10 -> " Сейчас она выше тренированности: последняя неделя тяжелее привычной."
-            d.formPct > LoadStory.FRESH -> " Сейчас она ниже тренированности: последняя неделя легче привычной, тело отдыхает."
-            else -> " Сейчас она примерно равна тренированности: неделя как обычно."
+            d.formPct < -10 -> " Последняя неделя тяжелее привычной."
+            d.formPct > LoadStory.FRESH -> " Последняя неделя легче привычной."
+            else -> " Неделя как обычно."
         }
-        return "Усталость ${r(d.fatigue)} — нагрузка за последние ~7 дней, около ${n(d.fatigue * 7)} в неделю. " +
-            "Быстро растёт после тяжёлых дней и уходит за 2–3 дня отдыха.$vs"
+        return "Усталость ${r(d.fatigue)}, это нагрузка в день за последние 7\u00A0дней. Уходит за 2–3\u00A0дня отдыха.$vs"
     }
 
     fun freshness(s: LoadStory.Story): String =
-        if (!s.history) "Свежесть появится через две недели после первой тренировки, когда тренировок будет хотя бы четыре. Раньше одна тяжёлая тренировка показала бы «−100 %»."
-        else "Свежесть ${Ru.pct(s.today.formPct)} = (тренированность − усталость) / тренированность. Минус — усталость больше " +
-            "обычной, плюс — силы есть. Немного в минусе — нормально: так тренированность и растёт."
+        if (!s.history) "Свежесть появится через две недели, когда наберётся хотя бы четыре тренировки."
+        else "Свежесть ${Ru.pct(s.today.formPct)}. В минусе усталости больше обычного, в плюсе силы есть. Немного в минусе нормально."
 
     fun zoneTitle(z: Zone): String = when (z) {
         Zone.REST -> "Нужен отдых"
@@ -80,12 +77,9 @@ object LoadExplain {
 
     /** Where the rest line comes from. */
     fun personal(p: LoadStory.Personal): String = when {
-        p.learned -> "Линия отдыха — твоя, ${Ru.pct(p.restBelow)}. Тренировки, начатые ниже неё, не получались ${p.badBelow} из " +
-            "${p.judgedBelow}, а выше только ${p.badAbove} из ${p.judgedAbove}. Так что ниже этой линии лучше отдохнуть."
-        p.bad >= 3 && p.good >= 3 -> "Твои неудачные тренировки (${p.bad} из ${p.bad + p.good}) не связаны со свежестью: при усталости срывов " +
-            "не больше, чем после отдыха. Значит, дело в другом: сон, еда или слишком большой вес. Линия отдыха остаётся общей: ${Ru.pct(p.restBelow)}."
-        else -> "Линия отдыха — свежесть, ниже которой лучше отдохнуть. У тебя она пока общая: ${Ru.pct(p.restBelow)}. " +
-            "Когда наберётся больше тренировок, удачных и не очень, приложение подстроит её под тебя."
+        p.learned -> "Линия отдыха — твоя, ${Ru.pct(p.restBelow)}, ниже неё лучше отдохнуть. Там не получились ${p.badBelow} из ${p.judgedBelow} тренировок, выше ${p.badAbove} из ${p.judgedAbove}."
+        p.bad >= 3 && p.good >= 3 -> "Неудачные тренировки (${p.bad} из ${p.bad + p.good}) с усталостью не связаны. Проверь сон, еду и веса. Линия отдыха пока общая, ${Ru.pct(p.restBelow)}."
+        else -> "Линия отдыха пока общая, ${Ru.pct(p.restBelow)}. Ниже неё лучше отдохнуть, с новыми тренировками она подстроится под тебя."
     }
 
     fun level(w: LoadStory.Week): String = when (w.level) {
@@ -116,9 +110,9 @@ object LoadExplain {
         // What happened and plain advice, not a prediction of overload (research spike-label, 25 November: the ratio to the
         // usual week does not foretell injury, and «Так чаще всего и перегружаются» met Denis's first full week by plan).
         Level.SPIKE -> "На ${over(w)} больше обычной недели" + (if (w.soFar) " к этому дню" else "") + ": следующую неделю лучше не наращивать."
-        Level.LIGHT -> "Неделя легче обычной: разгрузка, пропуски или болезнь. Тренированность за неё почти не теряется."
+        Level.LIGHT -> "За лёгкую неделю форма почти не теряется."
         // Monday's one session, or a Thursday of someone who trains at weekends: either way the usual days are still ahead.
-        Level.ONGOING -> "Неделя ещё идёт. Сравнить её с обычной можно, когда пройдут дни, в которые ты обычно тренируешься."
+        Level.ONGOING -> "Сравнение появится после дней, когда ты обычно тренируешься."
         else -> null
     }
 
@@ -131,14 +125,12 @@ object LoadExplain {
     }
 
     fun usual(s: LoadStory.Story): String? = s.usualWeek?.let {
-        val scale = "«Выше обычной» значит до +30\u00A0%, больше — «намного выше обычной»."
+        val scale = "До +30\u00A0% это «выше обычной», дальше «намного выше обычной»."
         when {
-            s.usualFromPlan && s.ownWeeks < LoadStory.FULL_WEEKS -> "Твоя обычная неделя — около ${n(it)}: столько просит твой план. " +
-                "Своих полных недель в приложении пока мало (недели болезни, паузы и лёгкие по плану не считаются), поэтому сравнение идёт с планом. $scale"
+            s.usualFromPlan && s.ownWeeks < LoadStory.FULL_WEEKS -> "Твоя обычная неделя около ${n(it)}, столько просит твой план. Своих полных недель пока мало. $scale"
             // Four weeks and more, short of the plan through missed sessions (research spike-label, 25 November).
-            s.usualFromPlan -> "Твоя обычная неделя — около ${n(it)}: столько просит твой план. Последние недели легче плана, поэтому сравнение идёт с ним. $scale"
-            else -> "Твоя обычная неделя — около ${n(it)}. Это середина последних недель с тренировками (недели болезни, паузы и лёгкие по плану " +
-                "не считаются). $scale"
+            s.usualFromPlan -> "Твоя обычная неделя около ${n(it)}, столько просит твой план. Последние недели легче плана. $scale"
+            else -> "Твоя обычная неделя около ${n(it)}, это середина последних недель без болезни и пауз. $scale"
         }
     }
 
@@ -147,17 +139,17 @@ object LoadExplain {
      * which [now] says (today's, as «Сегодня» shows it) while the dip goes on.
      */
     fun dip(d: LoadStory.Dip, now: Double? = null): String {
-        val low = "самая низкая — ${Ru.pct(d.lowestPct)} (утром ${Ru.date(d.lowestDay)})"
+        val low = "ниже всего ${Ru.pct(d.lowestPct)} утром ${Ru.date(d.lowestDay)}"
         val rest = if (d.restDays > 0) "дней без тренировок: ${d.restDays}" else "без дня отдыха"
         return if (d.recovered == null) {
             when {
                 // Today's own freshness is the lowest: no morning to name, and no "lowest" above "now".
                 d.lowestNow && d.from == d.lowestDay -> "Сегодня свежесть ушла ниже линии отдыха: ${Ru.pct(d.lowestPct)}."
                 d.lowestNow -> "С ${Ru.date(d.from)} ты ниже линии отдыха, и свежесть ещё падает: сейчас ${Ru.pct(d.lowestPct)}, ниже, чем за эти дни."
-                else -> "С ${Ru.date(d.from)} ты ниже линии отдыха: $low" + (now?.let { ", сейчас ${Ru.pct(it)}" } ?: "") + "."
-            } + " Нужен отдых: день-два или лёгкая тренировка" + (if (d.from == d.lowestDay && d.lowestNow) "." else " ($rest).")
-        } else "${Ru.dates(d.from, d.to)} свежесть падала ниже линии отдыха, $low — нужен был отдых. Вернулась к ${Ru.date(d.recovered)}, $rest."
+                else -> "С ${Ru.date(d.from)} ты ниже линии отдыха, $low" + (now?.let { ", сейчас ${Ru.pct(it)}" } ?: "") + "."
+            } + " Отдохни день-два или сделай лёгкую тренировку" + (if (d.from == d.lowestDay && d.lowestNow) "." else " ($rest).")
+        } else "${Ru.dates(d.from, d.to)} свежесть была ниже линии отдыха, $low. Вернулась к ${Ru.date(d.recovered)}, $rest."
     }
 
-    fun noDips(weeks: Int) = "За ${Ru.weeks(weeks)} свежесть ни разу не опускалась ниже линии отдыха: нагрузка была по силам."
+    fun noDips(weeks: Int) = "За ${Ru.weeks(weeks)} свежесть ни разу не опускалась ниже линии отдыха."
 }

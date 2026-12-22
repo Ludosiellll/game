@@ -21,18 +21,18 @@ import forma.app.BuildConfig
 import forma.app.data.BackupManager
 import forma.app.data.TrainingReport
 import forma.app.ui.LocalRepo
-import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
+import forma.app.ui.components.Section
 import forma.app.ui.theme.T
+import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.time.LocalDate
 
 /** Every session, set and lap as a readable file: to send to an AI for an analysis or to read oneself. */
 @Composable
-fun ReportCard() {
+fun ReportCard(titled: Boolean = true) {
     val repo = LocalRepo.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -54,8 +54,7 @@ fun ReportCard() {
             }.getOrElse { "Не получилось сохранить: ${it.message}" }
         }
     }
-    FCard {
-        Text("Выгрузка для разбора", style = T.secondary(13.sp))
+    @Composable fun body() {
         Text(
             "Все тренировки одним текстовым файлом: каждый подход и круг, что советовало приложение и что решило потом, нагрузка и прогресс. " +
                 "Отправь его ИИ на разбор или почитай сам.",
@@ -81,4 +80,5 @@ fun ReportCard() {
         }
         message?.let { Text(it, style = T.secondary(13.sp)) }
     }
+    if (titled) Section("Выгрузка для разбора") { body() } else body()
 }

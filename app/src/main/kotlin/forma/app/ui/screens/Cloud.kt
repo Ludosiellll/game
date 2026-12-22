@@ -12,6 +12,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import forma.app.data.BackupManager
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.core.text.Ru
 import androidx.compose.runtime.Composable
@@ -91,7 +92,7 @@ fun CloudScreen() {
         onSignOut = {
             scope.launch {
                 cloud?.signOut()
-                message = "Ты вышел из облака. Данные на телефоне остались."
+                message = "Облако отключено. Данные на телефоне остались."
             }
         },
         onBack = { nav.back() },
@@ -132,8 +133,8 @@ fun workoutsWord(n: Int): String = "$n " + Ru.plural(n, "тренировка", 
 /** "1 тренировка ждёт сети — друзья её пока не видят"; null when everything is up. */
 fun waitingText(n: Int): String? = when {
     n <= 0 -> null
-    n == 1 -> "1 тренировка ждёт сети — друзья её пока не видят"
-    else -> "${workoutsWord(n)} ждут сети — друзья их пока не видят"
+    n == 1 -> "1 тренировка ждёт интернета, друзья её пока не видят"
+    else -> "${workoutsWord(n)} ждут интернета, друзья их пока не видят"
 }
 
 @Composable
@@ -164,13 +165,12 @@ fun CloudContent(
                 FCard {
                     Text("Копия тренировок в облаке", style = T.title(22.sp))
                     Text(
-                        "Всё по-прежнему хранится на телефоне и работает без интернета. Копия обновится, когда появится сеть. " +
-                            "Сменишь телефон — войди, и вся история вернётся.",
+                        "На новом телефоне войди сюда, и вся история вернётся. Без интернета приложение работает как раньше.",
                         style = T.secondary(14.sp),
                     )
                 }
                 PrimaryButton("Подключить облако", onSignIn, Modifier.fillMaxWidth(), icon = Ic.cloud)
-                Text("Нужны почта и пароль не короче 8 символов.", style = T.secondary(13.sp))
+                
             }
             else -> {
                 FCard(gap = 0.dp, padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
@@ -200,7 +200,7 @@ fun CloudContent(
                     )
                     Text("Синхронизация идёт сама: после каждой тренировки и ещё дважды в день.", style = T.secondary(13.sp))
                     GhostButton("Выйти", onSignOut, Modifier.fillMaxWidth(), height = 50.dp)
-                    Text("Если выйдешь, данные останутся и на телефоне, и в облаке.", style = T.secondary(12.sp))
+                    Text("Если выйдешь, данные останутся и на телефоне, и в облаке.", style = T.secondary(13.sp))
                 }
             }
         }
@@ -213,7 +213,7 @@ fun CloudContent(
                 { if (!state.deleting && !state.busy) deleteStep = 1 }, Modifier.fillMaxWidth(),
                 color = if (state.deleting || state.busy) F.c.text3 else F.c.bad, height = 50.dp,
             )
-            Text("Удалятся аккаунт, друзья, все тренировки и прогресс в облаке. На телефоне всё останется.", style = T.secondary(12.sp))
+            Text("Удалятся аккаунт, друзья, все тренировки и прогресс в облаке. На телефоне всё останется.", style = T.secondary(13.sp))
         }
     }
     // Twice asked: the first time what goes, the second time that it cannot be undone.
@@ -275,11 +275,10 @@ fun DataSection() {
             message = runCatching { "Восстановлено тренировок: ${backup.restore(b, cloud?.accountId())}." }.getOrElse { "Не получилось восстановить: ${it.message}" }
         }
     }
-    SectionLabel("Резервная копия")
-    FCard {
+    Section("Резервная копия") {
         Text("Все тренировки, прогресс и настройки в одном файле. Сохрани его в надёжное место или отправь себе.", style = T.secondary(14.sp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GhostButton("Сохранить", { exporter.launch("forma-${LocalDate.now()}.json") }, Modifier.weight(1f))
+            GhostButton("Сохранить", { exporter.launch("splity-${LocalDate.now()}.json") }, Modifier.weight(1f))
             GhostButton("Восстановить", {
                 scope.launch {
                     if (backup.sessionGoing()) message = "Сначала закончи начатую тренировку или пробежку: восстановление заменит всё на телефоне."
@@ -287,7 +286,7 @@ fun DataSection() {
                 }
             }, Modifier.weight(1f))
         }
-        Text("Восстановление заменит данные на телефоне. Если облако включено, данные из облака потом добавятся к ним.", style = T.secondary(12.sp))
+        Text("Восстановление заменит данные на телефоне. Если облако включено, данные из облака потом добавятся к ним.", style = T.secondary(13.sp))
     }
     message?.let { Banner(it, F.c.accent) }
     val b = pending
@@ -431,7 +430,7 @@ fun CloudSignInContent(
         Text(
             when {
                 restore -> "Войди с той же почтой и паролем, что на старом телефоне. Тренировки, план и прогресс вернутся."
-                signUp -> "Один аккаунт на все твои телефоны. Пароль — минимум 8 символов."
+                signUp -> "Один аккаунт на все твои телефоны."
                 else -> "Войди, и тренировки начнут копироваться в облако."
             },
             style = T.secondary(14.sp),
@@ -453,8 +452,8 @@ fun CloudSignInContent(
         )
         error?.let { Banner(it, F.c.bad) }
         Text(
-            "Данные хранятся в твоём проекте Supabase. Твои записи открыты только твоему аккаунту.",
-            style = T.secondary(12.sp), modifier = Modifier.padding(top = 4.dp),
+            "Тренировки видишь только ты и те, кому ты их откроешь.",
+            style = T.secondary(13.sp), modifier = Modifier.padding(top = 4.dp),
         )
     }
 }

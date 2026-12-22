@@ -38,13 +38,13 @@ val RUN_FOCUS = listOf(
     Choice(RunFocus.NONE, "Без бега", "Только зал."),
     Choice(RunFocus.HEALTH, "Для здоровья", "Спокойный бег для сердца и восстановления. Без быстрых отрезков."),
     Choice(RunFocus.ENDURANCE, "Выносливость", "Учишься бегать долго: 10 км, полумарафон и дальше."),
-    Choice(RunFocus.SPEED, "Скорость", "Быстрые отрезки, темповый бег и бег в темпе цели. Цель — бегать быстрее на 1,5–10 км."),
+    Choice(RunFocus.SPEED, "Скорость", "Быстрые отрезки, темповый бег и бег в темпе цели, чтобы пробегать 1,5–10\u00A0км быстрее."),
 )
 
 val EMPHASIS = listOf(
-    Choice(Emphasis.GYM, "Зал", "Бег 1–2 раза в неделю, остальное — зал."),
+    Choice(Emphasis.GYM, "Зал", "Бег 1–2 раза в неделю, остальное зал."),
     Choice(Emphasis.BALANCED, "Поровну", "Зал и бег поровну. Тяжёлые ноги и тяжёлый бег ставим в разные дни."),
-    Choice(Emphasis.RUN, "Бег", "Главное — бег. Зал 1–2 раза в неделю: сильные ноги и спина, бегать легче."),
+    Choice(Emphasis.RUN, "Бег", "Бег главный. Зал 1–2 раза в неделю, чтобы ноги и спина были сильными."),
 )
 
 /** "Мышцы + выносливость · поровну", "Сила", "Бег · скорость". */
@@ -111,12 +111,12 @@ fun AimPicker(d: ProfileDraft, liftGoal: forma.core.model.LiftGoal? = null) {
     )
     risk?.let { Text(it, style = T.body(14.sp).copy(color = F.c.warn)) }
     if (sides != Sides.RUN) {
-        SectionLabel("Зал — зачем", Modifier.padding(top = 6.dp))
+        SectionLabel("Зачем зал", Modifier.padding(top = 6.dp))
         ChoiceChips(LIFT_FOCUS.filter { it.value != LiftFocus.NONE }, d.lift) { v -> d.lift = v }
         Text(LIFT_FOCUS.first { it.value == d.lift }.text, style = T.secondary(13.sp))
     }
     if (sides != Sides.GYM) {
-        SectionLabel("Бег — зачем", Modifier.padding(top = 6.dp))
+        SectionLabel("Зачем бег", Modifier.padding(top = 6.dp))
         ChoiceChips(RUN_FOCUS.filter { it.value != RunFocus.NONE }, d.run) { v -> d.run = v }
         Text(RUN_FOCUS.first { it.value == d.run }.text, style = T.secondary(13.sp))
     }
@@ -158,7 +158,7 @@ fun RunGoalPicker(d: ProfileDraft) {
     if (d.run == RunFocus.NONE) return
     // Racing needs hard runs: a goal is for the speed and endurance focus (running for health has only easy runs).
     if (d.racing) {
-        SectionLabel("Дистанция, к которой идёшь (необязательно)", Modifier.padding(top = 6.dp))
+        SectionLabel("Цель по бегу (необязательно)", Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GOAL_DISTANCES.forEach { (m, label) -> Chip(label, d.goalMeters == m, { d.goalMeters = if (d.goalMeters == m) null else m }) }
         }
@@ -170,19 +170,16 @@ fun RunGoalPicker(d: ProfileDraft) {
         val lap = d.lapOrNull
         Text(
             when {
-                d.goalTime.isBlank() && meters >= 3000 -> "Не знаешь время — оставь пустым: цель будет пробежать ${goalDistance(meters)} без остановки, план подведёт к этому. " +
-                    "Знаешь — впиши, например ${goalExample(meters)}: под время будут отрезки в его темпе и контрольные забеги."
+                d.goalTime.isBlank() && meters >= 3000 -> "Не знаешь время? Оставь пустым, цель будет пробежать ${goalDistance(meters)} без остановки. " +
+                    "Знаешь? Впиши, например ${goalExample(meters)}."
                 d.goalTime.isBlank() -> "Например, ${goalExample(meters)}. Под цель будут отрезки в её темпе и контрольные забеги на время."
                 goal == null -> "Не похоже на время. Впиши минуты и секунды, например ${goalExample(meters)}."
                 else -> buildString {
                     append("Темп ${Ru.pace(goal.pace)} на км")
-                    if (lap != null) append(", " + Ru.nobreak("круг $lap м — за ${lapTenth(Track.lapSec(goal.pace, lap))}"))
+                    if (lap != null) append(", " + Ru.nobreak("круг $lap м за ${lapTenth(Track.lapSec(goal.pace, lap))}"))
                     append(". ")
-                    if (goal.middleDistance) {
-                        // "Endurance" for 1500 m is built by race pace and intervals: the goal plans the running.
-                        if (d.run != RunFocus.SPEED) append("Весь бег строится под эту цель. Выносливость на ${goalDistance(meters)} растёт от отрезков и интервалов. Длинные пробежки для неё не главное. ")
-                        append("Каждая вторая тяжёлая пробежка — отрезки в этом темпе. Контрольный забег на эту дистанцию будет после первых пробежек, потом раз в 5 недель.")
-                    }
+                    // "Endurance" for 1500 m is built by race pace and intervals: the goal plans the running.
+                    if (goal.middleDistance) append("Тяжёлые пробежки будут под этот темп, контрольный забег ближе к цели.")
                     else append("Темпы пробежек считаем по твоей форме сейчас. Насколько ты близко к цели, видно в «Прогрессе».")
                 }
             },
@@ -190,13 +187,13 @@ fun RunGoalPicker(d: ProfileDraft) {
         )
         // The date is a race's: with a time (the taper before it, the race on the day).
         if (d.goalTime.isNotBlank()) {
-            NumberField(d.goalDate, { d.goalDate = it }, "Дата забега (если есть)", "дд.мм", keyboard = KeyboardType.Text, placeholder = "15.06")
+            NumberField(d.goalDate, { d.goalDate = it }, "Дата забега (необязательно)", "дд.мм", keyboard = KeyboardType.Text, placeholder = "15.06")
             val day = d.raceDay
             Text(
                 when {
-                    d.goalDate.isBlank() -> "Знаешь дату забега — впиши её. Последние две недели перед ним будут подводкой: тренировки легче, чтобы на старте были силы. В сам день в плане будет забег."
+                    d.goalDate.isBlank() -> "Есть дата забега? Впиши её. Последние две недели тренировки будут легче, чтобы на старте были силы."
                     day == null -> "Не похоже на дату или она уже прошла. Пиши число и месяц через точку, например 15.06."
-                    else -> "Забег ${Ru.date(day)}. За две недели до него начнётся подводка: тренировки станут легче. За 3–5 дней будет короткая пробежка в темпе цели. Накануне — только разминка."
+                    else -> "Забег ${Ru.date(day)}. За две недели до него тренировки станут легче. За 3–5\u00A0дней короткая пробежка в темпе цели, накануне только разминка."
                 },
                 style = T.secondary(13.sp).let { if (d.goalDate.isNotBlank() && day == null) it.copy(color = F.c.warn) else it },
             )
@@ -210,7 +207,7 @@ fun RunGoalPicker(d: ProfileDraft) {
     if (d.stadium) {
         NumberField(d.lapMeters, { d.lapMeters = it.filter(Char::isDigit) }, "Длина круга", "м", keyboard = KeyboardType.Number, placeholder = "400")
         Text(
-            if (d.lapOrNull == null) "Впиши длину круга от 100 до 1000 м (обычный стадион — 400)."
+            if (d.lapOrNull == null) "Впиши длину круга от 100 до 1000\u00A0м. На обычном стадионе 400."
             else "Отрезки будут в кругах. Телефон пищит, когда пора быть на линии. Кнопка «Круг» скажет время круга и успеваешь ли ты в темп.",
             style = T.secondary(13.sp),
         )
@@ -224,7 +221,7 @@ fun DoubleDaysToggle(d: ProfileDraft) {
     if (!aim.lifts || !aim.runs) return
     Toggle(
         "Зал и бег в один день",
-        "Зал и бег за один приход. Так в 3 дня влезут 3 тренировки в зале и до 3 пробежек. Тяжёлый бег — в дни верха тела, и его делаешь первым. Лёгкий бег — после ног.",
+        "Так в 3\u00A0дня влезут 3 тренировки в зале и до 3 пробежек. Тяжёлый бег будет перед верхом, лёгкий после ног.",
         d.doubleDays,
     ) { d.doubleDays = it }
 }

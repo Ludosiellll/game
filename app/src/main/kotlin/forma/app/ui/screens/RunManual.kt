@@ -27,6 +27,7 @@ import forma.app.ui.components.Chip
 import forma.app.ui.components.FCard
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.PrimaryButton
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.Stepper
 import forma.app.ui.components.TopBar
@@ -117,8 +118,7 @@ fun RunManualScreen(workout: RunWorkout) {
         val s = saved
         if (s != null) {
             FitTitle(titleText("Сохранено"), style = T.screenTitle(), modifier = Modifier.padding(top = 4.dp))
-            SectionLabel("Что дальше")
-            FCard(gap = 0.dp) {
+            Section("Что изменилось в плане", gap = 0.dp) {
                 s.second.outcomes.forEachIndexed { i, o ->
                     if (i > 0) Hairline()
                     Text(Texts.run(o, manual = true, plan = workout), style = T.body(15.sp), modifier = Modifier.padding(vertical = 12.dp))
@@ -130,7 +130,7 @@ fun RunManualScreen(workout: RunWorkout) {
             return@ScrollScreen
         }
         Text(
-            "Пробежка с часами или секундомером, без телефона? Впиши, что они показали. План сдвинется так же, как после пробежки с телефоном.",
+            "Пробежка была без телефона? Впиши, что показали часы. План изменится как обычно.",
             style = T.secondary(14.sp),
         )
         SectionLabel("Когда")
@@ -148,7 +148,7 @@ fun RunManualScreen(workout: RunWorkout) {
             )
             Text(
                 when {
-                    trialBad -> "Не похоже на время забега — впиши минуты и секунды через двоеточие, например 5:52."
+                    trialBad -> "Не похоже на время забега. Впиши минуты и секунды через двоеточие, например 5:52."
                     trial.isBlank() -> "Без времени забег не засчитается."
                     else -> "Время от старта до финиша, как на часах."
                 },
@@ -157,7 +157,7 @@ fun RunManualScreen(workout: RunWorkout) {
         }
         if (cooper) {
             NumberField(testKm, { testKm = it }, "Дистанция за 12 минут", "км", placeholder = "2,6")
-            if (testBad) Text("За 12 минут пробегают от 0,8 до 5,5 км — проверь число.", style = T.secondary(13.sp).copy(color = F.c.warn))
+            if (testBad) Text("За 12\u00A0минут пробегают от 0,8 до 5,5\u00A0км. Проверь число.", style = T.secondary(13.sp).copy(color = F.c.warn))
             else if (testKm.isBlank()) Text("Без дистанции тест не засчитается.", style = T.secondary(13.sp).copy(color = F.c.warn))
         }
         if (repsKind) {
@@ -176,11 +176,11 @@ fun RunManualScreen(workout: RunWorkout) {
             )
             Text(
                 when {
-                    lapBad -> if (lapM != null) "Не похоже на время круга — впиши секунды, например 52." else "Не похоже на темп — впиши минуты и секунды на км, например 4:30."
+                    lapBad -> if (lapM != null) "Не похоже на время круга. Впиши секунды, например 52." else "Не похоже на темп. Впиши минуты и секунды на км, например 4:30."
                     target == null -> "Если знаешь, впиши: по нему видно, держишь ли темп."
-                    lapM != null -> "Цель — круг ${Ru.lapRange(Track.lapSec(target.fast.toDouble(), lapM), Track.lapSec(target.slow.toDouble(), lapM))}. " +
-                        "Без среднего круга шаг решится по ощущениям."
-                    else -> "Цель — ${Ru.pace(target.fast.toDouble())}–${Ru.pace(target.slow.toDouble())} на км. Без темпа шаг решится по ощущениям."
+                    lapM != null -> "Цель на круг ${Ru.lapRange(Track.lapSec(target.fast.toDouble(), lapM), Track.lapSec(target.slow.toDouble(), lapM))}. " +
+                        "Без среднего круга план решит по оценке тяжести."
+                    else -> "Цель ${Ru.pace(target.fast.toDouble())}–${Ru.pace(target.slow.toDouble())} на км. Без темпа план решит по оценке тяжести."
                 },
                 style = T.secondary(13.sp).copy(color = if (lapBad) F.c.warn else F.c.text2),
             )
@@ -195,10 +195,10 @@ fun RunManualScreen(workout: RunWorkout) {
             val repLaps = laps.filter { it.rep != null }
             Text(
                 when {
-                    lapsBad -> "Не похоже на времена кругов — впиши секунды через пробел, например 52 51 53."
+                    lapsBad -> "Не похоже на время кругов. Впиши секунды через пробел, например 52 51 53."
                     repLaps.isNotEmpty() && lapsPace != null ->
-                        "${laps.size} ${Ru.plural(laps.size, "круг", "круга", "кругов")}, средний в отрезках — ${Ru.lap(Track.lapSec(lapsPace, lapM))}."
-                    laps.isNotEmpty() -> "${laps.size} ${Ru.plural(laps.size, "круг", "круга", "кругов")} — сохранятся как круги пробежки."
+                        "${laps.size} ${Ru.plural(laps.size, "круг", "круга", "кругов")}, средний в отрезках ${Ru.lap(Track.lapSec(lapsPace, lapM))}."
+                    laps.isNotEmpty() -> "${laps.size} ${Ru.plural(laps.size, "круг", "круга", "кругов")}. Сохранятся как круги пробежки."
                     else -> "Если часы считали круги, впиши время каждого через пробел. Сохранятся, как с кнопкой «Круг»."
                 },
                 style = T.secondary(13.sp).copy(color = if (lapsBad) F.c.warn else F.c.text2),
@@ -209,24 +209,24 @@ fun RunManualScreen(workout: RunWorkout) {
             if (timeNeeded) "Время пробежки" else "Время всей тренировки, с разминкой (если знаешь)",
             "мин или ч:мм:сс", keyboard = KeyboardType.Text, placeholder = if (timeNeeded) "45:00" else Ru.clock(workout.totalSeconds),
         )
-        if (timeBad) Text("Не похоже на время — впиши минуты («45») или «45:30», «1:05:00».", style = T.secondary(13.sp).copy(color = F.c.warn))
+        if (timeBad) Text("Не похоже на время. Впиши минуты, например 45, или 1:05:00.", style = T.secondary(13.sp).copy(color = F.c.warn))
         else if (timeNeeded && timeSec == null) Text("Время нужно: по нему план решит, удлинять ли следующую.", style = T.secondary(13.sp))
-        else if (!timeNeeded && timeSec == null) Text("Не впишешь — посчитаю по плану: ${Ru.durationWords(workout.totalSeconds)}.", style = T.secondary(13.sp))
-        NumberField(km, { km = it }, "Дистанция (если знаешь)", "км", placeholder = "6,2")
+        else if (!timeNeeded && timeSec == null) Text("Если не знаешь, возьмём по плану: ${Ru.durationWords(workout.totalSeconds)}.", style = T.secondary(13.sp))
+        NumberField(km, { km = it }, "Дистанция (необязательно)", "км", placeholder = "6,2")
         when {
-            kmBad -> Text("Не похоже на дистанцию — впиши километры, например 6,2.", style = T.secondary(13.sp).copy(color = F.c.warn))
-            paceBad -> Text("Темп ${Ru.pace(pace!!)} на км — так не бегают: проверь время и дистанцию.", style = T.secondary(13.sp).copy(color = F.c.warn))
+            kmBad -> Text("Не похоже на дистанцию. Впиши километры, например 6,2.", style = T.secondary(13.sp).copy(color = F.c.warn))
+            paceBad -> Text("Темп ${Ru.pace(pace!!)} на км не похож на настоящий. Проверь время и дистанцию.", style = T.secondary(13.sp).copy(color = F.c.warn))
             pace != null -> Text("Средний темп ${Ru.pace(pace)} на км.", style = T.secondary(13.sp))
-            lapsShort -> Text("Кругов на ${Ru.distance(lapsDist)} за ${Ru.clock(timeSec!!)} — похоже, вписаны не все. Впиши все круги или дистанцию.", style = T.secondary(13.sp).copy(color = F.c.warn))
-            lapsDist > 0 -> Text("Не впишешь — посчитаю по кругам: ${Ru.distance(lapsDist)}.", style = T.secondary(13.sp))
+            lapsShort -> Text("Кругов на ${Ru.distance(lapsDist)} за ${Ru.clock(timeSec!!)}. Похоже, вписаны не все. Впиши все круги или дистанцию.", style = T.secondary(13.sp).copy(color = F.c.warn))
+            lapsDist > 0 -> Text("Если не знаешь, возьмём по кругам: ${Ru.distance(lapsDist)}.", style = T.secondary(13.sp))
         }
 
         SectionLabel("Насколько тяжело было?")
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { (1..5).forEach { v -> Chip("$v", rpe == v, { rpe = v }, Modifier.weight(1f), minWidth = 0.dp) } }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { (6..10).forEach { v -> Chip("$v", rpe == v, { rpe = v }, Modifier.weight(1f), minWidth = 0.dp) } }
         Text(
-            Texts.RPE.firstOrNull { it.first == rpe }?.let { it.second + " · по этой оценке приложение решит, усложнять ли следующий бег" }
-                ?: "Оцени, как тяжело было: от этого зависит следующий шаг.",
+            Texts.RPE.firstOrNull { it.first == rpe }?.let { it.second }
+                ?: "Выбери оценку от 1 до 10. От неё зависит следующая пробежка.",
             style = T.secondary(14.sp).copy(color = if (rpe == 0) F.c.warn else F.c.text2),
         )
         PrimaryButton(

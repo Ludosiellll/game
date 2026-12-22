@@ -140,7 +140,7 @@ class TrialTomorrowTest {
         val part = a.outcomes.filterIsInstance<RunOutcome.TestFromPart>().single()
         assertTrue(!part.finished && part.capped, "$part")
         assertTrue(a.state.testSoon, "a full trial again")
-        assertTrue("не добежан в темпе" in review(r, a))
+        assertTrue("Темп держался" in review(r, a))
     }
 
     @Test fun stoppedAfterFiveLapsTheStretchIsTheFitnessAndATrialComesAgain() {

@@ -1,7 +1,8 @@
 package forma.app.ui
 
 import forma.app.ui.screens.lastSetRule
-import forma.app.ui.screens.prescriptionLine
+import forma.app.ui.screens.prescriptionBig
+import forma.app.ui.screens.prescriptionRest
 import forma.core.model.Catalog
 import forma.core.strength.Prescription
 import kotlin.test.Test
@@ -19,14 +20,15 @@ class LastSetRuleTest {
 
     @Test fun oneRuleForTheSetsAndOneForTheLast() {
         val p = Prescription(82.5, 6, 3, 3, calibrate = false, top = true, topRir = 2)
-        val line = prescriptionLine(squat, p)
-        assertEquals("82,5 кг, 3 по 6. Стоп, когда можешь ещё 3.", line)
+        assertEquals("3×6 · 82,5 кг", prescriptionBig(squat, p).replace('\u00A0', ' '))
+        val line = prescriptionRest(squat, p)
+        assertEquals("Стоп, когда можешь ещё\u00A03.", line)
         assertTrue("сколько сможешь" !in line)
         val last = lastSetRule(p)
-        assertTrue("после 6 продолжай" in last && "ещё 2" in last, last)
-        assertTrue("ещё 1" in lastSetRule(p.copy(topRir = 1)))
+        assertTrue("6 или больше" in last && "ещё\u00A02" in last, last)
+        assertTrue("ещё\u00A01" in lastSetRule(p.copy(topRir = 1)))
         // Two left only on legs before a hard run: said why then, and only then.
-        assertEquals("Последний подход: после 6 продолжай, стоп, когда можешь ещё 2. Скоро тяжёлый бег.", last)
-        assertEquals("Последний подход: после 6 продолжай, стоп, когда можешь ещё 1.", lastSetRule(p.copy(topRir = 1)))
+        assertEquals("Последний подход: 6 или больше. Стоп, когда можешь ещё\u00A02. Побереги ноги, скоро тяжёлый бег.", last)
+        assertEquals("Последний подход: 6 или больше. Стоп, когда можешь ещё\u00A01.", lastSetRule(p.copy(topRir = 1)))
     }
 }

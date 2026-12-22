@@ -202,18 +202,21 @@ class AuditFixWorkoutScreenUiTest {
         compose.onNodeWithText("Начата 17 октября").assertExists()
         compose.onNodeWithText("Закончить").performClick()
         settle()
-        assertTrue(texts("Как тяжело было в целом?").isNotEmpty(), "finishing it is one tap away")
+        assertTrue(texts("Насколько тяжело было?").isNotEmpty(), "finishing it is one tap away")
     }
 
-    /** gym-01: the banner of today's own session (back from the stadium) just opens it, with no date said. */
-    @Test fun theBannerOfTodaysSessionJustOpensIt() {
+    /** gym-01: today's own session left open (back from the stadium) goes on from its card, with no banner and no date said. */
+    @Test fun todaysOpenSessionGoesOnFromItsCard() {
         val repo = denis("audit-b-banner-today")
         at(saturday, 10)
         val id = runBlocking { repo.startLift(saturdayLift(program(repo)), saturday) }
         val title = titleOf(repo, id)
         val nav = Navigator(Screen.Today)
         show(repo, nav) { Routed(nav) }
-        compose.onNodeWithText("Тренировка «$title» не закончена. Продолжить?").performScrollTo().performClick()
+        compose.waitUntil(10_000) { settle(); texts("Продолжить тренировку").isNotEmpty() }
+        assertTrue(texts("не закончена").isEmpty(), "said once: the card of «$title» has the button")
+        assertTrue(texts("Начать тренировку").isEmpty())
+        compose.onNodeWithText("Продолжить тренировку").performScrollTo().performClick()
         assertEquals(Screen.Workout(id), waitFor { nav.current.takeIf { it is Screen.Workout } } ?: nav.current, "opened, not asked about")
         settle()
         assertTrue(texts("Начата").isEmpty(), "today's own session says no date")

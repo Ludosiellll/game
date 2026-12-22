@@ -84,14 +84,14 @@ fun UpdateDialog(state: Updater.State, onLater: () -> Unit) {
                         Icon(Ic.up, null, tint = F.c.accent, modifier = Modifier.size(22.dp))
                     }
                     Column {
-                        Text("ОБНОВЛЕНИЕ", style = T.body(12.sp, FontWeight.Bold).copy(color = F.c.accent, letterSpacing = 2.sp))
+                        
                         Text("Вышла новая версия", style = T.title(24.sp))
                     }
                 }
                 when (state) {
                     is Updater.State.Available -> Notes(state.update.notes)
                     is Updater.State.NeedsPermission -> Text(
-                        "Чтобы Splity обновлялось само, разреши ему ставить приложения: откроются настройки — включи переключатель " +
+                        "Чтобы Splity обновлялось само, разреши ему ставить приложения. Откроются настройки, включи там " +
                             "«Разрешить из этого источника» и вернись сюда. Это нужно один раз.",
                         style = T.body(15.sp),
                     )
@@ -100,18 +100,18 @@ fun UpdateDialog(state: Updater.State, onLater: () -> Unit) {
                         Bar(state.done)
                     }
                     is Updater.State.Installing -> Text(
-                        "Ставлю обновление. Приложение закроется и обновится — потом открой его снова (придёт уведомление). " +
+                        "Ставлю обновление. Приложение закроется. Когда придёт уведомление, открой его снова. " +
                             "Если телефон спросит «Установить?», нажми «Установить».",
                         style = T.body(15.sp),
                     )
                     is Updater.State.Ready -> Text(
-                        "Обновление скачано и проверено. Сейчас откроется установщик телефона — нажми в нём «Обновить» " +
-                            "(или «Установить»). Не появился или закрыл — нажми «Открыть установщик».",
+                        "Обновление скачано и проверено. Сейчас откроется установщик телефона, нажми в нём «Обновить» " +
+                            "или «Установить». Если он не появился, нажми «Открыть установщик».",
                         style = T.body(15.sp),
                     )
                     is Updater.State.Failed -> {
                         Text(state.why, style = T.body(15.sp).copy(color = F.c.warn))
-                        state.detail?.let { Text(it, style = T.secondary(12.sp)) }
+                        state.detail?.let { Text(it, style = T.secondary(13.sp)) }
                     }
                     Updater.State.Idle -> {}
                 }
@@ -159,7 +159,7 @@ fun UpdateDialog(state: Updater.State, onLater: () -> Unit) {
 @Composable
 private fun Notes(notes: List<String>) {
     if (notes.isEmpty()) {
-        Text("Что нового — расскажу сразу после обновления.", style = T.body(15.sp))
+        Text("Что нового, увидишь сразу после обновления.", style = T.body(15.sp))
         return
     }
     Text("Что нового:", style = T.body(15.sp, FontWeight.Bold))

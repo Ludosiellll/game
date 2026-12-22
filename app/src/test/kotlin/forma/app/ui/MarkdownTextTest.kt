@@ -24,6 +24,7 @@ class MarkdownTextTest {
     }
 
     @Test fun strayStarsGo() {
-        assertEquals("Свежесть −37 %", markdownText("Свежесть **−37 %").text)
+        // The number and its unit stay on one line.
+        assertEquals("Свежесть −37\u00A0%", markdownText("Свежесть **−37 %").text)
     }
 }

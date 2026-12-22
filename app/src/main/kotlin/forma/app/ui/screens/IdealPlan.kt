@@ -38,10 +38,11 @@ import forma.app.ui.LocalRepo
 import forma.app.ui.components.Banner
 import forma.app.ui.components.Chip
 import forma.app.ui.components.FCard
+import forma.app.ui.components.Fold
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.PrimaryButton
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
-import forma.app.ui.components.Segmented
 import forma.app.ui.components.TopBar
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
@@ -78,11 +79,10 @@ fun IdealPlanScreen() {
     var ticked by rememberSaveable { mutableStateOf(listOf<String>()) }
     var picks by rememberSaveable { mutableStateOf(listOf<String>()) }
     var taken by rememberSaveable { mutableIntStateOf(0) }
-    var view by rememberSaveable { mutableIntStateOf(1) }
     var busy by remember { mutableStateOf(false) }
     var all by rememberSaveable { mutableStateOf(false) }
     ScrollScreen {
-        TopBar("Идеальный план", "Какой он сейчас и каким может быть", onBack = { nav.back() })
+        TopBar("Идеальный план", onBack = { nav.back() })
         val result = loaded
         val a = result?.getOrNull()
         if (a == null) {
@@ -90,7 +90,7 @@ fun IdealPlanScreen() {
                 when {
                     result == null -> "Разбираю план…"
                     result.isFailure -> "Не получилось разобрать план. Открой экран ещё раз."
-                    else -> "Плана зала пока нет — разбирать нечего."
+                    else -> "Плана зала пока нет, поэтому разбирать нечего."
                 },
                 style = T.secondary(14.sp),
             )
@@ -114,20 +114,10 @@ fun IdealPlanScreen() {
         }
         val after = preview ?: PlanAdvisor.apply(a.days, chosen)
 
-        FCard(gap = 8.dp) {
-            SectionLabel("Разбор")
-            Text(a.summary, style = T.body(16.sp, FontWeight.SemiBold))
-            Text(
-                "Смотрю на всё: цель и опыт, бег, подходы на каждую мышцу за неделю, жимы и тяги, рост весов, " +
-                    "длину тренировки и как ты восстанавливаешься. Что ты заменяешь, убираешь или пропускаешь, обратно не предлагаю. " +
-                    "Тяжёлые непривычные упражнения — только если видно, что они тебе нравятся. " +
-                    "Сам план не меняется: отметь, что берёшь.",
-                style = T.secondary(13.sp),
-            )
-        }
+        Text(a.summary, style = T.body(16.sp, FontWeight.SemiBold))
         a.warning?.let { Banner(it, F.c.warn) }
         if (taken > 0) Banner(
-            "Принято: $taken. Всё видно в «Плане», там же любое изменение можно вернуть.", F.c.good, icon = Ic.check,
+            "Принято изменений: $taken. Вернуть любое можно в «Плане».", F.c.good, icon = Ic.check,
         )
 
         // The most important first; a long list folds after a few (a ticked one stays in view).
@@ -154,38 +144,44 @@ fun IdealPlanScreen() {
             )
         }
         if (a.hidden > 0) forma.app.ui.components.GhostButton(
-            "Скрыто по твоей просьбе: ${a.hidden} — показать снова", { scope.launch { repo.showHiddenAdvice() } }, Modifier.fillMaxWidth(), height = 48.dp,
+            "Показать скрытые (${a.hidden})", { scope.launch { repo.showHiddenAdvice() } }, Modifier.fillMaxWidth(), height = 48.dp,
         )
 
-        SectionLabel("Неделя в зале")
-        if (changes.isNotEmpty()) Segmented(listOf("Сейчас", "С выбранным"), view, { view = it })
-        val days = if (view == 1) after else a.days
-        days.forEach { d -> DayCard(d, a.days.first { it.templateId == d.templateId }, compare = view == 1) }
-        if (view == 1 && chosen.isEmpty() && changes.isNotEmpty()) Text("Отметь изменения выше — здесь появится, каким станет план.", style = T.secondary(13.sp))
+        // Something ticked: the week as it becomes, what changes marked. Nothing ticked: that week is the plan's own
+        // screen (22 December: the whole plan stood here twice as long as the advice itself).
+        if (chosen.isNotEmpty()) {
+            SectionLabel("Неделя с изменениями")
+            after.forEach { d -> DayCard(d, a.days.first { it.templateId == d.templateId }, compare = true) }
+        }
 
-        SectionLabel("Подходы в неделю на мышцу")
-        FCard(gap = 0.dp) {
-            PlanAdvisor.table(a, after, Catalog::find).forEachIndexed { i, v ->
+        Section("Подходы в неделю на мышцу", gap = 0.dp) {
+            // A muscle taken out of the plan by hand (Denis's calves) is no gap to warn about.
+            val out = settings.removed.flatMap { Catalog.find(it)?.primary.orEmpty() }.toSet()
+            PlanAdvisor.table(a, after, Catalog::find).filterNot { it.muscle in out && it.now == 0.0 && it.after == 0.0 }.forEachIndexed { i, v ->
                 if (i > 0) Hairline()
                 VolumeRow(v, showAfter = chosen.isNotEmpty())
             }
         }
-        Text(
-            "Подход идёт в счёт целиком для главной мышцы упражнения и наполовину — для помогающих. " +
-                // Since 25 Nov a runner who wants bigger legs has the size floor, only the ceiling is lower (research
-                // legs-norm-for-runners+D3): «ногам нужно меньше» no longer holds.
-                "Норма зависит от цели и опыта. Если ты бегаешь, потолок для ног ниже: бег тоже их нагружает.",
-            style = T.secondary(13.sp),
-        )
 
-        if (a.held.isNotEmpty()) {
-            SectionLabel("Что не предлагаю сейчас")
-            FCard(gap = 8.dp) { a.held.forEach { Text("• $it", style = T.body(15.sp)) } }
-        }
-
-        if (a.fine.isNotEmpty()) {
-            SectionLabel("Что уже хорошо")
-            FCard(gap = 8.dp) { a.fine.forEach { Text("• $it", style = T.body(15.sp)) } }
+        Column {
+            Fold("Как считаются подходы") {
+                Text(
+                    "Для главной мышцы подход идёт в счёт целиком, для помогающих наполовину. " +
+                        // Since 25 Nov a runner who wants bigger legs has the size floor, only the ceiling is lower (research
+                        // legs-norm-for-runners+D3): «ногам нужно меньше» no longer holds.
+                        "Норма зависит от цели и опыта. Кто бегает, тому потолок для ног ниже: бег тоже их нагружает.",
+                    style = T.body(15.sp),
+                )
+            }
+            if (a.held.isNotEmpty()) Fold("Что не предлагаю сейчас") { a.held.forEach { Text(it, style = T.body(15.sp)) } }
+            if (a.fine.isNotEmpty()) Fold("Что уже хорошо") { a.fine.forEach { Text(it, style = T.body(15.sp)) } }
+            Fold("На что смотрю") {
+                Text(
+                    "Цель, опыт, бег, подходы на каждую мышцу, жимы и тяги, рост весов, длина тренировки, восстановление. " +
+                        "Что заменено, убрано или пропускается, обратно не предлагаю.",
+                    style = T.body(15.sp),
+                )
+            }
         }
 
         if (changes.isNotEmpty()) PrimaryButton(
@@ -199,7 +195,6 @@ fun IdealPlanScreen() {
                         taken = take.size
                         ticked = emptyList()
                         picks = emptyList()
-                        view = 1
                     } finally {
                         busy = false
                     }
@@ -218,7 +213,7 @@ private fun name(id: String?) = id?.let { Catalog.find(it)?.name ?: it } ?: ""
 /** The change in one line: "Разгибание ног → Болгарские сплит-приседания", "+ Нордические сгибания · 2 × 4–8". */
 internal fun changeTitle(c: PlanAdvisor.Change): String = when (c.kind) {
     PlanAdvisor.Kind.SWAP -> "${name(c.from)} → ${name(c.to)}" + if (c.to == c.planId && !c.added) " (как было в плане)" else ""
-    PlanAdvisor.Kind.ADD -> "+ ${name(c.to)}" + (c.setsTo?.let { s -> " · $s × " + (c.repsTo?.let { "${it.first}–${it.second}" } ?: "10–15") } ?: "")
+    PlanAdvisor.Kind.ADD -> "+ ${name(c.to)}" + (c.setsTo?.let { s -> " · $s×" + (c.repsTo?.let { "${it.first}–${it.second}" } ?: "10–15") } ?: "")
     PlanAdvisor.Kind.SETS -> "${name(c.from)}: ${c.setsFrom} → ${Ru.sets(c.setsTo ?: 0)}"
 }
 
@@ -239,7 +234,7 @@ private fun ChangeCard(
                 contentAlignment = Alignment.Center,
             ) { if (checked) Icon(Ic.check, null, tint = F.c.onAccent, modifier = Modifier.size(18.dp)) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(c.dayTitle, style = T.secondary(12.sp))
+                Text(c.dayTitle, style = T.secondary(13.sp))
                 Text(changeTitle(c), style = T.body(16.sp, FontWeight.Bold))
             }
         }
@@ -247,7 +242,7 @@ private fun ChangeCard(
         if (options.size > 1) {
             Text(if (c.kind == PlanAdvisor.Kind.ADD) "Что добавить:" else "Чем заменить:", style = T.secondary(13.sp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                options.forEach { id -> Chip(name(id), selected = id == c.to, onClick = { onPick(id) }, minWidth = 0.dp) }
+                options.forEach { id -> Chip(name(id), selected = id == c.to, onClick = { onPick(id) }) }
             }
         }
         if (clash != null) Text("«${name(c.to)}» в этот день уже стоит в изменении «$clash». Выбери другой вариант.", style = T.secondary(13.sp).copy(color = F.c.warn))
@@ -273,7 +268,7 @@ private fun DayCard(d: PlanAdvisor.Day, before: PlanAdvisor.Day, compare: Boolea
                 !compare -> null
                 was == null -> "новое"
                 was.exerciseId != i.exerciseId -> "вместо «${name(was.exerciseId)}»"
-                was.sets != i.sets || was.repMin != i.repMin || was.repMax != i.repMax -> "было ${was.sets} × ${was.repMin}–${was.repMax}"
+                was.sets != i.sets || was.repMin != i.repMin || was.repMax != i.repMax -> "было ${was.sets}×${was.repMin}–${was.repMax}"
                 else -> null
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -282,10 +277,10 @@ private fun DayCard(d: PlanAdvisor.Day, before: PlanAdvisor.Day, compare: Boolea
                         (if (note == "новое") "+ " else "") + name(i.exerciseId),
                         style = T.body(15.sp, FontWeight.SemiBold).copy(color = if (note != null) F.c.accent else F.c.text),
                     )
-                    if (note != null) Text(note, style = T.secondary(12.sp).copy(color = F.c.accent))
+                    if (note != null) Text(note, style = T.secondary(13.sp).copy(color = F.c.accent))
                 }
                 val timed = Catalog.find(i.exerciseId)?.load == LoadKind.TIMED
-                Text("${i.sets} × ${i.repMin}–${i.repMax}${if (timed) " с" else ""}", style = T.secondary(14.sp))
+                Text("${i.sets}×${i.repMin}–${i.repMax}${if (timed) " с" else ""}", style = T.secondary(14.sp))
             }
         }
     }
@@ -306,7 +301,7 @@ private fun VolumeRow(v: PlanAdvisor.Volume, showAfter: Boolean) {
                 if (showAfter && v.after != v.now) "${num(v.now)} → ${num(v.after)}" else num(value),
                 style = T.body(15.sp, FontWeight.Bold).copy(color = color),
             )
-            Text("норма ${v.low}–${v.high}", style = T.secondary(12.sp))
+            Text("норма ${v.low}–${v.high}", style = T.secondary(13.sp))
         }
     }
 }

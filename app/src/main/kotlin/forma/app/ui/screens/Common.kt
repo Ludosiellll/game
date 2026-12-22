@@ -165,6 +165,8 @@ fun parseLapTime(s: String): Double? {
 val DAY_FULL = listOf("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
 val DAY_SHORT = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 private val MONTH_GEN = listOf("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря")
+/** «Декабрь»: a month as a heading. */
+val MONTH_NAME = listOf("Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь")
 val MONTH_SHORT = listOf("янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
 
 fun dateLine(d: LocalDate) = "${DAY_FULL[d.dayOfWeek.value - 1]}, ${d.dayOfMonth} ${MONTH_GEN[d.monthValue - 1]}"
@@ -186,7 +188,7 @@ fun kindLabel(s: PlannedSession): String = when (s.kind) {
     SessionKind.LIFT -> "Силовая"
     SessionKind.RUN_EASY -> "Бег"
     SessionKind.RUN_QUALITY -> "Тяжёлый бег"
-    SessionKind.RUN_LONG -> "Длинный бег"
+    SessionKind.RUN_LONG -> "Длинная пробежка"
 }
 
 /** The session left open ([open]) is the one to go on with: the same session of the same day. */
@@ -236,8 +238,7 @@ fun rememberLiftStart(today: LocalDate, go: (forma.app.ui.Screen) -> Unit): (tem
             title = { Text("«${a.title}» не закончена", style = T.title(20.sp)) },
             text = {
                 Text(
-                    since + (if (templateId == null) "Можно продолжить её, закончить или удалить." else "Можно продолжить её, закончить или удалить и начать $title.") +
-                        " Если удалить, её подходы пропадут.",
+                    since + "Если удалить, её подходы пропадут.",
                     style = T.secondary(14.sp),
                 )
             },

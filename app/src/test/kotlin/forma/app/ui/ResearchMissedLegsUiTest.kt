@@ -24,6 +24,7 @@ import forma.app.data.Status
 import forma.app.data.TrainingRepository
 import forma.app.data.WorkoutEntity
 import forma.app.ui.screens.DayScreen
+import forma.app.ui.screens.PlanScreen
 import forma.app.ui.screens.TodayScreen
 import forma.app.ui.theme.F
 import forma.app.ui.theme.FormaTheme
@@ -160,7 +161,7 @@ class ResearchMissedLegsUiTest {
         at(sunday)
         show(repo) { TodayScreen() }
         // The number first, one sentence, the two choices as buttons.
-        waitFor("15\u00A0дней без тренировки ног: «Низ» сегодня, а в понедельник лёгкий бег или тяжёлый во вторник.")
+        waitFor("15\u00A0дней без тренировки ног. Сделай «Низ» сегодня, тогда в понедельник бег только лёгкий, а тяжёлый можно во вторник.")
         assertTrue(has("Лёгкий бег в понедельник"), "the easy-Monday button")
         assertTrue(has("Тяжёлый бег во вторник"), "the Tuesday button")
 
@@ -185,5 +186,12 @@ class ResearchMissedLegsUiTest {
         show(repo) { TodayScreen() }
         waitFor("Перед залом, засчитается за понедельник")
         assertTrue(has("Начать пробежку"), "the moved run starts from its card")
+        // The strip: Monday is not a missed day, the run stands on Tuesday.
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("пропущено")).fetchSemanticsNodes().isEmpty(), "no missed day in the strip")
+        // The plan's week says it on both days, not «Пропущено» on Monday.
+        show(repo) { PlanScreen() }
+        waitFor("Перенесено на вт")
+        assertTrue(has("Перенесено с пн"), "Tuesday has the moved run")
+        assertTrue(!has("Пропущено"), "a moved run is not missed")
     }
 }

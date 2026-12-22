@@ -189,7 +189,7 @@ class DesignReviewShotsTest {
         // Its details, each opened in place.
         screen = { forma.app.ui.screens.ProgressScreen(0) }
         settle(30)
-        listOf("Подробнее о беге ›", "Подробнее о нагрузке ›", "Подходы по мышцам ›").forEach {
+        listOf("Подробнее о беге", "Подробнее о нагрузке", "Подходы по мышцам").forEach {
             compose.onNodeWithText(it).performScrollTo().performClick()
             settle()
         }

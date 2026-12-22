@@ -163,12 +163,12 @@ class RunFieldUiTest {
         power.setIgnoringBatteryOptimizations(ctx.packageName, false)
         var round by mutableStateOf(0)
         show(repo) { key(round) { RunSetupScreen(easy, SessionKind.RUN_EASY) } }
-        assertTrue(texts("усыпить таймер").isNotEmpty())
+        assertTrue(texts("остановить таймер").isNotEmpty())
         // Allowed (back from the system's request): no card.
         power.setIgnoringBatteryOptimizations(ctx.packageName, true)
         round++
         settle()
-        assertTrue(texts("усыпить таймер").isEmpty())
+        assertTrue(texts("остановить таймер").isEmpty())
     }
 
     @Test fun aFailedSaveKeepsTheRunAndSaysSo() {
@@ -300,9 +300,9 @@ class RunFieldUiTest {
         settings = Settings(bodySeen = mapOf(RunType.EASY.name to 3))
         round++
         settle()
-        assertTrue(texts("Что это даёт телу ›").isNotEmpty())
+        assertTrue(texts("Что это даёт телу").isNotEmpty())
         assertTrue(texts(body).isEmpty())
-        click("Что это даёт телу ›")
+        click("Что это даёт телу")
         assertTrue(texts(body).isNotEmpty())
     }
 
@@ -357,7 +357,7 @@ class RunFieldUiTest {
         var round by mutableStateOf(0)
         show(repo) { key(round) { RunSetupScreen(easy, SessionKind.RUN_EASY) } }
         // The battery is free already; the autostart, which brings a closed run back, is still offered.
-        assertTrue(texts("усыпить таймер").isEmpty())
+        assertTrue(texts("остановить таймер").isEmpty())
         assertTrue(texts("Включи для Splity автозапуск").isNotEmpty())
         compose.onAllNodesWithText("Уже включён", ignoreCase = true)[0].performScrollTo().performClick()
         settle()

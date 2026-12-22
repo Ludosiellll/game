@@ -65,7 +65,7 @@ class PicksReviewTest {
     @Test fun theKeptNoteLiesWhenTheCurrentIsAlsoDisliked() {
         val p = ProgramGenerator.generate(profile(), monday)
         val r = Picks.resolve(places(p), mapOf(Pattern.VERTICAL_PULL to listOf("straight_arm_pulldown")), setOf("lat_pulldown"), Picks.Rules())
-        val kept = r.notes.filter { "оставил его" in it && "Тяга верхнего блока" in it }
+        val kept = r.notes.filter { "остаётся" in it && "Тяга верхнего блока" in it }
         assertTrue(
             kept.isEmpty() || r.swaps["lat_pulldown"] == null,
             "note says «${kept.joinToString()}» (kept lat_pulldown) but the place is replaced: lat_pulldown → ${r.swaps["lat_pulldown"]}",

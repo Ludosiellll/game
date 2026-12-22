@@ -83,7 +83,7 @@ class AssistedHelpUiTest {
     @Test fun helpSaysWhatToDoWithoutABand() {
         val (repo, id) = pullUpsWith("help-band", -10.0)
         show(repo, id)
-        assertTrue(texts("помощь 10 кг").isNotEmpty(), "the plan gives help: ${texts("помощь")}")
+        assertTrue(texts("помощь 10\u00A0кг").isNotEmpty(), "the plan gives help: ${texts("помощь")}")
         assertTrue(texts("гравитрон или резинка").isNotEmpty(), "what help is and what to do without it")
         assertTrue(texts("тяга верхнего блока").isNotEmpty())
     }

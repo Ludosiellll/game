@@ -21,7 +21,7 @@ import forma.app.R
 object RunAlerts {
     private const val CHANNEL = "run_alert"
     const val INTERRUPTED_ID = 43
-    const val TITLE = "Пробежка прервалась — нажми, чтобы продолжить"
+    const val TITLE = "Пробежка прервалась. Нажми, чтобы продолжить"
 
     /** How long after the process starts the run service has to pick a running run up before the runner is told. */
     const val CHECK_AFTER_MS = 4_000L

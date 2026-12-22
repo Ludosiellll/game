@@ -45,7 +45,7 @@ object GymGoals {
     private fun numbers(s: Settings, key: String) = KeyNumbers(key, s.sets[key], s.reps[key], s.rest[key])
 
     private fun schemeLine(title: String, name: String, sc: GymGoal.Scheme, why: String) =
-        "«$title»: $name — ${sc.sets} × ${sc.repMin}–${sc.repMax}, отдых ${Ru.clock(sc.restSec)} — $why"
+        "«$title»: $name, ${sc.sets}×${sc.repMin}–${sc.repMax}, отдых ${Ru.clock(sc.restSec)}. $why"
 
     /**
      * How the plan trains [exerciseId] for a goal: its place on a main day gets heavy sets ([GymGoal.heavy]), a place
@@ -67,13 +67,13 @@ object GymGoals {
             t.id != heavy.templateId && mine.none { it.templateId == t.id } && (t.focus == Focus.FULL || (t.focus == Focus.LOWER) == lower)
         }
         val v = GymGoal.VOLUME
-        val lines = mutableListOf(schemeLine(heavy.title, name, hs, "тяжёлый день: сильнее всего максимум растёт от тяжёлых подходов."))
+        val lines = mutableListOf(schemeLine(heavy.title, name, hs, "Это тяжёлый день: от тяжёлых подходов максимум растёт сильнее всего."))
         when {
-            second == null && sharing.isNotEmpty() -> lines += "В «${sharing.joinToString("», «")}» тоже $name — у него в плане одни числа на все дни, поэтому и там будет тяжёлая схема. " +
-                "Если тяжело восстанавливаться — замени его там похожим упражнением."
-            second != null -> lines += schemeLine(second.title, name, v, "второй день: больше качественных подходов и практики движения.")
-            other != null -> lines += "«${other.title}»: + $name ${v.sets} × ${v.repMin}–${v.repMax}, отдых ${Ru.clock(v.restSec)} — второй день с ним в неделе: больше качественных подходов."
-            else -> lines += "Второго дня с $name в неделе нет: одна тренировка с ним — расти будет медленнее."
+            second == null && sharing.isNotEmpty() -> lines += "В «${sharing.joinToString("», «")}» тоже $name. Числа у него одни на все дни, поэтому и там подходы станут тяжёлыми. " +
+                "Не успеваешь восстановиться? Замени его там похожим упражнением."
+            second != null -> lines += schemeLine(second.title, name, v, "Это второй день: подходы легче, их больше, движение закрепляется.")
+            other != null -> lines += "«${other.title}»: + $name ${v.sets}×${v.repMin}–${v.repMax}, отдых ${Ru.clock(v.restSec)}. Так упражнение будет два раза в неделю."
+            else -> lines += "$name будет один раз в неделю, поэтому расти будет медленнее."
         }
         val edit = { s: Settings ->
             var n = TrainingRepository.withTune(s, heavy.key, heavy.planned, hs.sets, hs.repMin to hs.repMax, hs.restSec)

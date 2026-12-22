@@ -74,6 +74,6 @@ class LapLengthUiTest {
         compose.onRoot().captureRoboImage("build/shots/carbon-lap-length.png")
         compose.onNodeWithText("Поставить 205\u00A0м", ignoreCase = true).performClick()
         compose.waitUntil(10_000) { settle(); runBlocking { repo.store.profileNow()?.lapMeters } == 205 }
-        compose.waitUntil(10_000) { settle(); compose.onAllNodesWithText("Круг — 205\u00A0м", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { settle(); compose.onAllNodesWithText("Круг 205\u00A0м", substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
 }

@@ -210,7 +210,7 @@ fun ChatContent(userId: String, name: String, api: FriendsApi?, onBack: () -> Un
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
         ) {
             if (messages.isEmpty() && error == null) {
-                item(key = "empty") { Text("Сообщений пока нет. Напиши первым.", style = T.secondary(14.sp), modifier = Modifier.padding(8.dp)) }
+                item(key = "empty") { Text("Сообщений пока нет.", style = T.secondary(14.sp), modifier = Modifier.padding(8.dp)) }
             }
             items(messages, key = { it.id }) { m -> ChatBubble(m) }
             notice?.let { n -> item(key = "notice") { Text(n, style = T.body(14.sp).copy(color = F.c.good), modifier = Modifier.padding(horizontal = 8.dp)) } }
@@ -277,7 +277,7 @@ private fun ChatBubble(m: Message) {
             SelectionContainer { Text(m.body, style = T.body(15.sp).copy(color = if (m.fromMe) F.c.onAccent else F.c.text)) }
             Text(
                 messageTime(m.sentAt) + if (m.fromMe && m.readAt != null) " · прочитано" else "",
-                style = T.secondary(11.sp).copy(color = if (m.fromMe) F.c.onAccent.copy(alpha = 0.75f) else F.c.text3),
+                style = T.secondary(12.sp).copy(color = if (m.fromMe) F.c.onAccent.copy(alpha = 0.75f) else F.c.text3),
             )
         }
     }

@@ -92,7 +92,7 @@ private fun OneRmCalc() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NumberField(w, { w = it }, "Вес", "кг", Modifier.weight(1f))
         NumberField(r, { r = it }, "Повторы", modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
-        NumberField(rir, { rir = it }, "В запасе", modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
+        NumberField(rir, { rir = it }, "Запас", modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
     }
     val weight = parseNum(w) ?: return
     val reps = r.toIntOrNull()?.coerceIn(1, 30) ?: return
@@ -101,7 +101,7 @@ private fun OneRmCalc() {
     FCard(gap = 4.dp) {
         Text("Вес, который ты поднимешь 1 раз", style = T.secondary(13.sp))
         NumText("${Ru.kg((e * 2).roundToInt() / 2.0)} кг", style = T.number(40.sp).copy(color = F.c.strength))
-        Text("Посчитано по таблице RPE. Другие формулы: Эпли ${Ru.kg((OneRm.epley(weight, reps + res) * 2).roundToInt() / 2.0)}, Бжицки ${if (reps + res < 37) Ru.kg((OneRm.brzycki(weight, reps + res) * 2).roundToInt() / 2.0) else "—"}. Точнее всего при 3–8 повторах.", style = T.secondary(12.sp))
+        Text("Точнее всего при 3–8\u00A0повторах.", style = T.secondary(13.sp))
     }
     ResultRows(listOf(1, 2, 3, 5, 8, 10, 12, 15).map { n -> "${Ru.reps(n)} до отказа" to "${Ru.kg((OneRm.loadFor(e, n) * 2).roundToInt() / 2.0)} кг · ${(OneRm.fractionForRtf(n.toDouble()) * 100).roundToInt()}%" })
 }
@@ -130,7 +130,7 @@ private fun PlatesCalc() {
             Box(Modifier.size(width = 60.dp, height = 6.dp).background(F.c.text3))
         }
         NumText(if (l.perSide.isEmpty()) "Только гриф" else l.perSide.joinToString(" + ") { Ru.kg(it) }, style = T.number(24.sp))
-        if (!l.isExact(target)) Text("Ровно ${Ru.kg(target)} не собрать — получится ${Ru.kg(l.total)} кг.", style = T.secondary(13.sp).copy(color = F.c.warn))
+        if (!l.isExact(target)) Text("Ровно ${Ru.kg(target)}\u00A0кг не собрать, получится ${Ru.kg(l.total)}\u00A0кг.", style = T.secondary(13.sp).copy(color = F.c.warn))
     }
 }
 
@@ -141,7 +141,7 @@ private fun WarmUpCalc() {
     val w = parseNum(t) ?: return
     val sets = WarmUp.sets(w, 2.5, 20.0)
     ResultRows(sets.mapIndexed { i, s -> "Подход ${i + 1}" to "${Ru.kg(s.weight)} кг × ${s.reps}" } + ("Рабочий" to "${Ru.kg(w)} кг"))
-    Text("Между разминочными подходами отдыхай 1–2 минуты, перед рабочим — от 2 минут.", style = T.secondary(13.sp))
+    Text("Между разминочными подходами отдыхай 1–2\u00A0минуты, перед рабочим от 2\u00A0минут.", style = T.secondary(13.sp))
 }
 
 /** "50,6 с", "1:28,4": a lap time with tenths (a whole second off the goal lap adds up over the laps of a race). */
@@ -182,7 +182,7 @@ private fun PaceCalc() {
             "10 км этим темпом" to Ru.clock((pace * 10).roundToInt()),
         ),
     )
-    if (lap.isNotBlank() && lapM == null) Text("Длина круга — от 100 до 1000 м.", style = T.secondary(13.sp).copy(color = F.c.bad))
+    if (lap.isNotBlank() && lapM == null) Text("Длина круга от 100 до 1000 м.", style = T.secondary(13.sp).copy(color = F.c.bad))
 }
 
 /** Distances the race forecast lists, m. */
@@ -202,13 +202,13 @@ private fun RaceCalc() {
         ?: return Text("Не похоже на время забега. Пиши минуты и секунды через двоеточие, например 5:30.", style = T.secondary(13.sp).copy(color = F.c.bad))
     val v = Vdot.fromRace(d * 1000, s)
     FCard(gap = 4.dp) {
-        Text("Форма бега (VDOT)", style = T.secondary(13.sp))
+        Text("Форма бега", style = T.secondary(13.sp))
         NumText(Ru.one(v), style = T.number(40.sp).copy(color = F.c.endurance))
         Text(
-            "Чем выше число, тем ты быстрее. Прогноз по таблицам Дэниелса. " +
+            "Чем выше число, тем быстрее бег. " +
                 (if (d < 1.5) "Если забег короче 1,5 км, прогноз на длинные дистанции менее точный. " else "") +
-                "Марафон обычно выходит на 5–10 % медленнее, если бегаешь меньше 50 км в неделю.",
-            style = T.secondary(12.sp),
+                "Марафон обычно выходит на 5–10\u00A0% медленнее, если бегаешь меньше 50\u00A0км в неделю.",
+            style = T.secondary(13.sp),
         )
     }
     ResultRows(FORECAST.map { m -> goalDistance(m) to Ru.clock(Vdot.predictSeconds(v, m.toDouble()).roundToInt()) })
@@ -241,8 +241,8 @@ private fun HeartCalc() {
     val hrMax = typed ?: HeartRate.maxTanaka(a)
     val zones = HeartRate.zones(hrMax, rest.toIntOrNull())
     // The formula note whenever the formula is used — also when a typed maximum was not believable.
-    Text("Максимальный пульс — $hrMax уд/мин${if (typed == null) ". Это расчёт по формуле Танаки: 208 − 0,7 × возраст, ошибка до ±11" else ""}.", style = T.secondary(13.sp))
-    if (typed == null && max.isNotBlank()) Text("Такой максимум не похож на настоящий: обычно он от 120 до 230. Взят расчётный.", style = T.secondary(12.sp).copy(color = F.c.warn))
+    Text("Максимальный пульс $hrMax уд/мин${if (typed == null) ". Это расчёт по возрасту, ошибка до 11\u00A0ударов" else ""}.", style = T.secondary(13.sp))
+    if (typed == null && max.isNotBlank()) Text("Такой максимум не похож на настоящий: обычно он от 120 до 230. Взят расчётный.", style = T.secondary(13.sp).copy(color = F.c.warn))
     ResultRows(zones.map { z -> "${z.number}. ${z.name}" to "${z.low}–${z.high}" })
 }
 
@@ -267,6 +267,6 @@ private fun DotsCalc() {
     FCard(gap = 4.dp) {
         Text("Очки DOTS", style = T.secondary(13.sp))
         NumText(Ru.one(Points.dots(t, b, if (female) Sex.FEMALE else Sex.MALE)), style = T.number(40.sp).copy(color = F.c.strength))
-        Text("Формула из пауэрлифтинга. Чем больше очков, тем ты сильнее для своего веса.", style = T.secondary(12.sp))
+        
     }
 }

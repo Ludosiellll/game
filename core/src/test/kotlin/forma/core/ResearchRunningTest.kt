@@ -172,7 +172,7 @@ class ResearchRunningTest {
         assertEquals(2, t.reps, t.title)
         assertEquals(10 * 60, part(t, SegmentKind.WARMUP))
         assertEquals(6 * 60, part(t, SegmentKind.COOLDOWN))
-        assertTrue("27\u00A0мин на всю пробежку, это 110\u00A0% самой длинной за месяц." in t.note, t.note)
+        assertTrue("27\u00A0мин на всю пробежку, это на 10\u00A0% больше самой длинной за месяц." in t.note, t.note)
         val i = RunPlan.hardSession(st, RunType.INTERVALS, day = day)
         assertEquals(RunType.INTERVALS, i.type)
         assertTrue(i.totalSeconds <= 27 * 60, "${i.title}: ${i.totalSeconds / 60.0} min")
@@ -211,7 +211,7 @@ class ResearchRunningTest {
         val st = runner(15)
         val w = RunPlan.hardSession(st, RunType.INTERVALS, day = day)
         assertEquals(RunType.EASY, w.type)
-        assertTrue(w.note.startsWith("16\u00A0мин на всю пробежку, это 110\u00A0% самой длинной за месяц, поэтому сегодня лёгкий бег вместо тяжёлого."), w.note)
+        assertTrue(w.note.startsWith("16\u00A0мин на всю пробежку, это на 10\u00A0% больше самой длинной за месяц, поэтому сегодня лёгкий бег вместо тяжёлого."), w.note)
         assertTrue(w.totalSeconds <= 16 * 60)
         // Done, it moves no hard run on: the same one comes next time.
         val a = RunPlan.after(st, w, RunResult(1.0, 4, w.totalSeconds), caps, day = day)

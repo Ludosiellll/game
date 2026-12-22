@@ -258,7 +258,7 @@ object RestTimer {
             // Counting up from the end: how long the rest has run over.
             b.setContentTitle("Отдых окончен").setContentText("Пора к следующему подходу").setChronometerCountDown(false)
         } else {
-            b.setContentTitle("Отдых").setContentText("Следующий подход — по сигналу").setChronometerCountDown(true)
+            b.setContentTitle("Отдых").setContentText("Следующий подход по сигналу").setChronometerCountDown(true)
                 .addAction(0, "+15", action(c, ACTION_PLUS))
         }
         b.addAction(0, "Пропустить", action(c, ACTION_SKIP))

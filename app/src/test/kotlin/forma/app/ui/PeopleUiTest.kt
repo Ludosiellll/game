@@ -10,7 +10,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -96,7 +95,8 @@ class PeopleUiTest {
         compose.onNodeWithText("Мышцы + выносливость", substring = true).assertExists()
         compose.onNodeWithText("9 за месяц", substring = true).assertExists()
         compose.onRoot().captureRoboImage("build/shots/carbon-people.png")
-        compose.onNode(isToggleable() and hasAnySibling(hasText("Показывать меня всем"))).performClick()
+        // The whole row switches.
+        compose.onNode(isToggleable() and hasText("Показывать меня всем")).performClick()
         settle()
         assertEquals(true, listed)
         compose.onNodeWithText("Маша").performClick()

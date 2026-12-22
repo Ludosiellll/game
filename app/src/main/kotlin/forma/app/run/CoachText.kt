@@ -32,7 +32,7 @@ object CoachText {
                 val n = works.indexOfFirst { it.index == index } + 1
                 when {
                     w.type == RunType.TEST && w.testMeters != null -> "Контрольный забег"
-                    w.type == RunType.TEST -> "Контрольный отрезок"
+                    w.type == RunType.TEST -> "Контрольный забег"
                     w.type == RunType.GOAL_PACE -> if (works.size > 1) "Отрезок $n из ${works.size}" else "Отрезок"
                     w.type == RunType.TEMPO -> if (works.size > 1) "Темповый отрезок $n из ${works.size}" else "Темповый отрезок"
                     works.size > 1 -> "Отрезок $n из ${works.size}"
@@ -77,7 +77,7 @@ object CoachText {
             is Cue.StridesAhead -> "Через ${RunTimeline.STRIDES_AHEAD} секунд ускорения: ${RunTimeline.STRIDES} по ${RunTimeline.STRIDE_SEC} секунд, " +
                 "между ними ${RunTimeline.STRIDE_JOG} секунд трусцы. Быстро, но не в полную силу."
             is Cue.Stride -> when {
-                c.on && c.n == 1 -> "Первое ускорение, пошёл."
+                c.on && c.n == 1 -> "Первое ускорение, вперёд."
                 c.on -> "Ускорение ${c.n}."
                 c.n < c.of -> "Трусца."
                 else -> "Ускорения сделаны. Трусца."

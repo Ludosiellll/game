@@ -2,7 +2,6 @@ package forma.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,20 +9,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,11 +30,11 @@ import forma.app.data.Settings
 import forma.app.ui.LocalNav
 import forma.app.ui.LocalRepo
 import forma.app.ui.LocalSettings
-import forma.app.ui.components.FCard
 import forma.app.ui.components.Hairline
-import forma.app.ui.components.SectionLabel
+import forma.app.ui.components.Section
 import forma.app.ui.components.TopBar
 import forma.app.ui.theme.F
+import forma.app.ui.theme.Ic
 import forma.app.ui.theme.Looks
 import forma.app.ui.theme.T
 import kotlinx.coroutines.launch
@@ -50,14 +48,11 @@ fun SettingsScreen() {
     fun save(f: (Settings) -> Settings) = scope.launch { repo.updateSettings(f) }
     ScrollScreen {
         TopBar("Оформление и звук", onBack = { nav.back() })
-        SectionLabel("Стиль")
-        Looks.all.forEach { look ->
+        Section("Стиль", gap = 0.dp) { Looks.all.forEachIndexed { i, look ->
+            if (i > 0) Hairline()
             val sel = look.id == s.look
-            val shape = RoundedCornerShape(F.shape.radius)
             Row(
-                Modifier.fillMaxWidth().clip(shape).background(F.c.surface)
-                    .border(if (sel) 2.dp else 1.dp, if (sel) F.c.accent else F.c.line, shape)
-                    .clickable { save { it.copy(look = look.id) } }.padding(14.dp),
+                Modifier.fillMaxWidth().selectable(selected = sel, role = Role.RadioButton) { save { it.copy(look = look.id) } }.padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
@@ -66,14 +61,13 @@ fun SettingsScreen() {
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(look.name, style = T.body(16.sp, FontWeight.ExtraBold))
-                    Text(look.note, style = T.secondary(13.sp))
+                    Text(look.name, style = T.body(16.sp, FontWeight.SemiBold))
+                    Text(look.note, style = T.secondary(14.sp))
                 }
-                if (sel) Text("✓", style = T.body(18.sp, FontWeight.ExtraBold).copy(color = F.c.accent))
+                if (sel) Icon(Ic.check, null, tint = F.c.accent, modifier = Modifier.size(20.dp))
             }
-        }
-        SectionLabel("Тренировка")
-        FCard(gap = 0.dp) {
+        } }
+        Section("Тренировка", gap = 0.dp) {
             Toggle("Таймер отдыха", "Включается сам после каждого подхода", s.autoRest) { v -> save { it.copy(autoRest = v) } }
             Hairline()
             Toggle("Не гасить экран", "Во время тренировки в зале и пробежки", s.keepScreenOn) { v -> save { it.copy(keepScreenOn = v) } }
@@ -86,26 +80,29 @@ fun SettingsScreen() {
             Hairline()
             Toggle("GPS по умолчанию", "На улице дистанция и темп считаются по GPS", s.gps) { v -> save { it.copy(gps = v) } }
             Hairline()
-            Toggle("Автопауза на остановках", "Встал на светофоре — время само встаёт на паузу. Работает на улице в лёгком, длинном и свободном беге. На стадионе не работает", s.autoPause) { v -> save { it.copy(autoPause = v) } }
+            Toggle("Автопауза на остановках", "На светофоре время само встаёт на паузу. Только на улице, в лёгком, длинном и свободном беге", s.autoPause) { v -> save { it.copy(autoPause = v) } }
         }
-        SectionLabel("Данные")
-        FCard(gap = 0.dp) {
+        Section("Данные", gap = 0.dp) {
             forma.app.ui.components.ListRow(
                 "Облако и копия", "Сохранить всё в файл, восстановить, аккаунт", icon = forma.app.ui.theme.Ic.cloud, iconTint = F.c.accent,
             ) { nav.push(forma.app.ui.Screen.Cloud) }
         }
         ReportCard()
-        Text("Форма ${BuildConfig.VERSION_NAME}. Шрифты Manrope, Onest, Rubik, JetBrains Mono, Sofia Sans Extra Condensed — SIL Open Font License.", style = T.secondary(12.sp))
+        Text("Splity, сборка ${BuildConfig.VERSION_CODE}. Шрифты Inter, Manrope, Onest, Rubik, JetBrains Mono и Sofia Sans Extra Condensed по лицензии SIL OFL.", style = T.secondary(13.sp))
     }
 }
 
 @Composable
 fun Toggle(title: String, subtitle: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The whole line switches, not the switch alone.
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = value, role = Role.Switch, onValueChange = onChange).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = T.body(15.sp, FontWeight.SemiBold))
-            Text(subtitle, style = T.secondary(13.sp))
+            Text(title, style = T.body(16.sp, FontWeight.SemiBold))
+            Text(subtitle, style = T.secondary(14.sp))
         }
-        Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = F.c.accent, checkedThumbColor = F.c.onAccent, uncheckedTrackColor = F.c.surface2, uncheckedBorderColor = F.c.line))
+        Switch(value, null, colors = SwitchDefaults.colors(checkedTrackColor = F.c.accent, checkedThumbColor = F.c.onAccent, uncheckedTrackColor = F.c.surface2, uncheckedBorderColor = F.c.line))
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -110,9 +111,12 @@ class WorkoutPanelUiTest {
         val repo = repo("panel-next")
         val id = start(repo)
         show(repo, id)
-        // What the exercise is, what works, why it is here: folded, one tap away.
+        // The first time on the exercise: how to do it, what works and why it is here are open, and fold with a tap.
+        assertTrue(texts("Работают:").isNotEmpty())
+        compose.onNodeWithText("Скрыть", ignoreCase = true).performScrollTo().performClick()
+        settle()
         assertTrue(texts("Работают:").isEmpty())
-        compose.onNodeWithText("Зачем и какие мышцы", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Как делать", ignoreCase = true).performScrollTo().performClick()
         settle()
         assertTrue(texts("Работают:").isNotEmpty())
         assertTrue(texts("Главное упражнение дня").isNotEmpty())
@@ -139,10 +143,10 @@ class WorkoutPanelUiTest {
             repo.startLift(t.id)
         }
         show(repo, id)
-        compose.onAllNodesWithText("Р1")[0].performScrollTo().performClick()
+        compose.onAllNodesWithTag("warm-up")[0].performScrollTo().performClick()
         settle()
         compose.onRoot().captureRoboImage("build/shots/carbon-warmup.png")
-        compose.onNodeWithText("Без разминки").performScrollTo().performClick()
+        compose.onNodeWithText("Пропустить").performScrollTo().performClick()
         settle()
         assertTrue(texts("Разминка пропущена").isNotEmpty())
         assertEquals(0, setsOf(repo, id).size, "warm-ups are not working sets")

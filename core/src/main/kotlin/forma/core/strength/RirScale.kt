@@ -11,9 +11,10 @@ import kotlin.math.max
  * ground truth is a set that ran out: fewer reps than the target, not rated as stopped with reps to spare. Set against
  * a rated set before it at the same weight (a little less for the fatigue of the sets in between), it shows how many
  * reps the rating promised that were not there. Rated against a stop by rating ("+" sets) a steady bias cancels out,
- * so those do not count. A set short of the target after the target was reached at the same weight is taken as run out
- * whatever it was rated: whoever over-rates says "2 more" on that one too. Someone who stops short by choice never
- * reaches the target first, so leaves no pair.
+ * so those do not count — nor does a set stopped short with the missing reps said to be left: the app's own words are
+ * «Стоп, когда можешь ещё 2», and whoever did as told (30 × 8 «ещё 1», then 30 × 6 «ещё 2») was read as over-rating,
+ * two such sets of five — his «ещё 3» counted as one from the 18th of December on. Short even with those, the set ran
+ * out at what was said to be there. Someone who stops short by choice never reaches the target first, so leaves no pair.
  */
 object RirScale {
     /** At least this many pairs before trusting it. */
@@ -23,7 +24,7 @@ object RirScale {
     /** At most this much: more would say more about the day than about the person. */
     const val MAX = 2
 
-    /** A rated set and a later set at the same weight that ran out ([failReps] reps), [gap] sets later. */
+    /** A rated set and a later set at the same weight that ran out ([failReps] reps, the reserve said on it counted), [gap] sets later. */
     data class Pair(val reps: Int, val rir: Int, val failReps: Int, val gap: Int)
 
     /**
@@ -44,7 +45,7 @@ object RirScale {
      * The pair in one exercise's sets of one session ([target] reps), if there is one. A set rated 0 (done to failure)
      * starts no pair: it promised no more reps, and a shorter set after it is the fatigue of that failure — counted, it
      * read whoever trains to failure as over-rating (Denis, 22.11: 30 × 10 at 0, then 30 × 6, and a correction of 2 that
-     * held the weight after every «5+»).
+     * held the weight after every «5+»). For the same reason nothing after a set to failure pairs with a set before it.
      */
     fun pairOf(sets: List<DoneSet>, target: Int): Pair? {
         sets.forEachIndexed { i, s ->
@@ -52,8 +53,9 @@ object RirScale {
             if (s.reps < target) return@forEachIndexed
             for (j in i + 1 until sets.size) {
                 val f = sets[j]
-                if (abs(f.weight - s.weight) > 1e-6) continue
-                if (f.reps < target && f.reps > 0) return Pair(s.reps, rir, f.reps, j - i)
+                val there = f.reps + (f.rir ?: 0)
+                if (abs(f.weight - s.weight) <= 1e-6 && f.reps > 0 && there < target) return Pair(s.reps, rir, there, j - i)
+                if (f.rir == 0) break
             }
         }
         return null

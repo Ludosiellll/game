@@ -445,12 +445,12 @@ class Cloud(private val context: Context, private val repo: TrainingRepository) 
         /** Human text for a failed sync. */
         fun describe(e: Throwable): String = when (e) {
             is NotSignedInException -> "Нужно войти заново."
-        is AccountMismatchException -> "На телефоне данные другого аккаунта — синхронизация остановлена."
+            is AccountMismatchException -> "На телефоне данные другого аккаунта. Синхронизация остановлена."
             is HttpRequestException, is HttpRequestTimeoutException, is IOException -> "Нет связи с сервером. Синхронизация повторится сама, когда появится интернет."
             is RestException -> when {
                 e.statusCode == 401 || e.statusCode == 403 -> "Сервер не принял вход. Выйди и войди снова."
-                e.statusCode >= 500 -> "Сервер Supabase не отвечает. Бесплатный проект засыпает, если им не пользовались неделю. Открой его в панели Supabase, и он проснётся."
-                else -> "Ошибка сервера: ${e.error}"
+                e.statusCode >= 500 -> "Сервер не отвечает. Попробуй позже."
+                else -> "Сервер ответил ошибкой ${e.statusCode}. Попробуй позже."
             }
             else -> e.message ?: e::class.simpleName ?: "Неизвестная ошибка"
         }
@@ -461,7 +461,7 @@ class Cloud(private val context: Context, private val repo: TrainingRepository) 
          */
         fun describeDelete(e: Throwable): String = when {
             e is RestException && (e.statusCode == 404 || e.error.contains("PGRST202") || e.error.contains("delete_my_account")) ->
-                "Ничего не удалено: на сервере ещё нет удаления аккаунта. Нужно применить миграцию delete_account в проекте Supabase."
+                "Аккаунт не удалён, сервер этого пока не умеет."
             e is HttpRequestException || e is HttpRequestTimeoutException || e is IOException ->
                 "Сервер не ответил, поэтому неясно, удалён ли аккаунт. Попробуй удалить ещё раз, когда появится интернет. Нажать снова безопасно."
             else -> "Аккаунт не удалён. " + describe(e)
@@ -471,12 +471,12 @@ class Cloud(private val context: Context, private val repo: TrainingRepository) 
         fun describeSignIn(e: Throwable): String = when {
             e is AuthRestException -> when (e.error) {
                 "invalid_credentials" -> "Неверная почта или пароль."
-                "email_exists", "user_already_exists" -> "Аккаунт с этой почтой уже есть — войди."
+                "email_exists", "user_already_exists" -> "Аккаунт с этой почтой уже есть. Войди в него."
                 "weak_password" -> "Пароль слишком простой. Нужно минимум 8 символов, лучше с цифрами."
                 "email_not_confirmed" ->
-                    "Почта ещё не подтверждена. Открой письмо от Supabase и нажми на ссылку. Или выключи подтверждение почты в настройках проекта."
+                    "Почта ещё не подтверждена. Открой письмо от Supabase и нажми на ссылку."
                 "email_address_not_authorized" ->
-                    "Supabase не может отправить письмо на эту почту. В проекте нужно выключить подтверждение почты: Authentication → Sign In / Providers → Email → Confirm email."
+                    "На эту почту письмо не отправить. Попробуй другую."
                 "over_email_send_rate_limit", "over_request_rate_limit" -> "Слишком много попыток подряд. Подожди немного и попробуй снова."
                 "email_address_invalid", "validation_failed" -> "Проверь адрес почты."
                 "signup_disabled" -> "Регистрация новых аккаунтов в проекте выключена."

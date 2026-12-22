@@ -53,7 +53,7 @@ class RunHowTest {
 
     @Test fun theTrialSaysEvenFirstThenFaster() {
         val how = RunHow.short(RunPlan.goalTest(st, goal, 230)).replace('\u00A0', ' ')
-        assertTrue(how.startsWith("В полную силу, но ровно: первые круги по"), how)
+        assertTrue(how.startsWith("В полную силу, но ровно. Первые круги по"), how)
         assertEquals("12 минут как можно дальше, ровно, без рывка в начале", RunHow.short(RunPlan.test(st)).replace('\u00A0', ' '))
     }
 }

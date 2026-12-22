@@ -146,9 +146,9 @@ class WeekDoneUiTest {
         show(repo) { TodayScreen() }
         compose.onNodeWithText("Болею").performScrollTo().performClick()
         settle()
-        compose.onNodeWithText("Пауза на 3 дня — до 14 октября").performScrollTo()
+        compose.onNodeWithText("Поставить паузу до 14 октября").performScrollTo()
         compose.onRoot().captureRoboImage("build/shots/carbon-today-sick.png")
-        compose.onNodeWithText("Пауза на 3 дня — до 14 октября").performClick()
+        compose.onNodeWithText("Поставить паузу до 14 октября").performClick()
         settle()
         compose.onNodeWithText("Отдыхаем до 14 октября").assertExists()
         // The days of the pause hold no sessions.
@@ -182,6 +182,11 @@ class WeekDoneUiTest {
         compose.onNodeWithText("Пропущено", ignoreCase = true).assertExists()
         compose.onAllNodesWithText("Как бежать").assertCountEquals(0)
         compose.onRoot().captureRoboImage("build/shots/carbon-day-missed.png")
+
+        // «План» says the same of the days gone by: no lap to keep on a day that is over, and nothing of the days ahead.
+        show(repo, Navigator(Screen.Plan)) { PlanScreen() }
+        compose.onAllNodesWithText("Пропущено").assertCountEquals(1)
+        compose.onAllNodesWithText("Сделано в ср", substring = true).assertCountEquals(1)
     }
 
     /** A done gym session shows what was done (its sets), with the breakdown a tap away — not the next session's weights. */
@@ -200,12 +205,12 @@ class WeekDoneUiTest {
         compose.onNodeWithText("Разбор тренировки", ignoreCase = true).performScrollTo()
     }
 
-    @Test fun historyFiltersAndLabelsTheLoad() {
+    @Test fun historyFiltersAndSaysNoBareLoad() {
         val repo = repo()
         val p = runBlocking { repo.store.programNow()!! }
         runBlocking { lift(repo, p.week.on(2).first { it.kind == SessionKind.LIFT }.templateId!!, monday.plusDays(1)) }
         show(repo, Navigator(Screen.History)) { HistoryScreen() }
-        compose.onNodeWithText("нагрузка", substring = true).assertExists()
+        compose.onNodeWithText("нагрузка", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Контрольные").performClick()
         settle()
         compose.onNodeWithText("Контрольных забегов ещё не было.").assertExists()
@@ -218,7 +223,7 @@ class WeekDoneUiTest {
         runBlocking { lift(repo, p.week.on(2).first { it.kind == SessionKind.LIFT }.templateId!!, monday.plusDays(1)) }
         show(repo, Navigator(Screen.Progress)) { ProgressScreen(initialTab = 2) }
         // The section comes into view with its details shut; they open on «Подробнее о нагрузке».
-        compose.onNodeWithText("Подробнее о нагрузке ›").performScrollTo().performClick()
+        compose.onNodeWithText("Подробнее о нагрузке").performScrollTo().performClick()
         settle()
         compose.onAllNodesWithText("Тренированность")[0].assertExists()
         compose.onAllNodesWithText("Форма").assertCountEquals(0)
@@ -285,9 +290,9 @@ class WeekDoneUiTest {
         val why = forma.core.plan.Scheduler.shown(runBlocking { repo.store.programNow()!! }.week.notes)
         assertTrue(why.isNotEmpty(), "Denis's week has notes")
         show(repo, Navigator(Screen.Plan)) { PlanScreen() }
-        compose.onAllNodesWithText("• ${why.first()}").assertCountEquals(0)
-        compose.onNodeWithText("Почему так ›").performScrollTo().performClick()
+        compose.onAllNodesWithText(why.first()).assertCountEquals(0)
+        compose.onNodeWithText("Почему неделя такая").performScrollTo().performClick()
         settle()
-        compose.onNodeWithText("• ${why.first()}").assertExists()
+        compose.onNodeWithText(why.first()).assertExists()
     }
 }

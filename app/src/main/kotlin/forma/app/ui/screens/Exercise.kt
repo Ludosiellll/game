@@ -18,10 +18,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import forma.app.ui.LocalNav
 import forma.app.ui.LocalRepo
-import forma.app.ui.components.FCard
+import forma.app.ui.components.Fold
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.TopBar
 import forma.app.ui.components.NumText
+import forma.app.ui.components.Section
 import forma.app.ui.theme.F
 import forma.app.ui.theme.T
 import forma.core.analytics.Point
@@ -61,7 +62,7 @@ fun ExerciseScreen(exerciseId: String) {
     ScrollScreen {
         TopBar(ex.name, "${ex.equipment.ru} · ${ex.primary.joinToString { it.ru.lowercase() }}", onBack = { nav.back() })
         if (ex.load != LoadKind.TIMED && now != null) {
-            Text("Вес на 1 раз", style = T.secondary(14.sp))
+            Text("Вес на 1 раз${forma.app.ui.Texts.hand(ex)}", style = T.secondary(14.sp))
             NumText("≈ " + oneRep(now), style = T.number(40.sp).copy(color = F.c.strength))
             rec?.bestE1rm?.takeIf { it > now + 0.25 }?.let { Text("Лучший: ${oneRep(it)}", style = T.secondary(14.sp)) }
             if (smooth.size >= 2) forma.app.ui.components.TrendChart(
@@ -74,52 +75,8 @@ fun ExerciseScreen(exerciseId: String) {
             Text("Дольше всего", style = T.secondary(14.sp))
             NumText("${rec.mostReps} с", style = T.number(40.sp).copy(color = F.c.strength))
         }
-        if (mine.isNotEmpty()) {
-            Text("Последние тренировки", style = T.secondary(14.sp))
-            FCard(gap = 0.dp) {
-                mine.groupBy { it.workoutId }.entries.reversed().take(8).forEachIndexed { i, (_, sets) ->
-                    if (i > 0) Hairline()
-                    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                        Text(shortDate(LocalDate.ofEpochDay(sets.first().epochDay)), style = T.secondary(12.sp))
-                        // As the summary writes them, the weight once with its unit: «82,5 кг × 6, 6, 6», «по 14 кг × 10, 8»,
-                        // «+10 кг × 8», «помощь 15 кг × 8» (23 November: «82,5×6  82,5×6  82,5×6» had no unit).
-                        NumText(setsLine(ex, sets.map { it.weight to it.reps }), style = T.number(15.sp, FontWeight.SemiBold))
-                    }
-                }
-            }
-        }
-        // One target per rep range: the same exercise in 5–8 on one day and 8–12 on another has two, each said with its day.
-        val targets = slots.filter { it.exerciseId == exerciseId && (it.weight != null || ex.load == LoadKind.TIMED) }.sortedByDescending { it.updatedAt }
-        if (targets.isNotEmpty()) {
-            FCard(gap = 4.dp) {
-                Text("Следующая цель", style = T.secondary(14.sp))
-                targets.take(3).forEachIndexed { i, slot ->
-                    if (i > 0) Hairline()
-                    Text(if (ex.load == LoadKind.TIMED) "${slot.reps} с" else forma.app.ui.Texts.weightReps(ex, slot.weight!!, slot.reps), style = T.title(22.sp))
-                    Text(targetWhere(slot.slotKey, ex.load == LoadKind.TIMED, program, settings, repo), style = T.secondary(13.sp))
-                    if (slot.stalls > 0) Text("Без роста ${slot.stalls} ${Ru.plural(slot.stalls, "тренировку", "тренировки", "тренировок")} подряд.", style = T.secondary(13.sp))
-                }
-            }
-        }
-        // The rest a tap away: how to do it, how many reps a weight allows, the heaviest set, similar exercises.
-        forma.core.model.Cues.of(ex.id)?.let { cue -> Fold("Как делать") { Text(cue, style = T.body(15.sp)) } }
-        // From the number above, not the engine's smoothed working estimate a few kilos behind it: «1 повтор до отказа»
-        // said 132,5 under «≈ 143,5 кг» for one bench.
-        if (now != null && ex.load == LoadKind.EXTERNAL) Fold("Сколько раз смогу с весом") {
-            listOf(1, 3, 5, 8, 10, 12).forEachIndexed { i, r ->
-                if (i > 0) Hairline()
-                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
-                    Text("${Ru.reps(r)} до отказа", style = T.body(14.sp), modifier = Modifier.weight(1f))
-                    // Down to the step of this gym (the user's own, else the exercise's): "you can do it" must not
-                    // promise more than the estimate, nor a weight the gym does not have.
-                    val load = OneRm.loadFor(now, r)
-                    val on = settings.onSteps(ex)
-                    NumText(forma.app.ui.Texts.weight(ex, on.floorW(load)), style = T.number(14.sp, FontWeight.Bold))
-                }
-            }
-        }
         if (rec != null && ex.load != LoadKind.TIMED) {
-            val kg = if (ex.perHand && ex.load == LoadKind.EXTERNAL) " кг ×2" else " кг"
+            val kg = " кг" + forma.app.ui.Texts.hand(ex)
             val heaviest = when {
                 ex.load != LoadKind.BODYWEIGHT_PLUS -> Ru.kg(rec.heaviest) + kg
                 rec.heaviest > 0 -> "+${Ru.kg(rec.heaviest)} кг"
@@ -128,12 +85,56 @@ fun ExerciseScreen(exerciseId: String) {
             }
             Text("Тяжелее всего $heaviest · ${rec.sessions} ${Ru.plural(rec.sessions, "тренировка", "тренировки", "тренировок")}", style = T.secondary(14.sp))
         }
-        val similar = remember(exerciseId) { repo.alternativesFor(exerciseId).take(5) }
-        if (similar.isNotEmpty()) Fold("Похожие упражнения") {
-            similar.forEachIndexed { i, o ->
+        // What to do next comes before what was done. One target per rep range: the same exercise in 5–8 on one day and
+        // 8–12 on another has two, each said with its day.
+        val targets = slots.filter { it.exerciseId == exerciseId && (it.weight != null || ex.load == LoadKind.TIMED) }.sortedByDescending { it.updatedAt }
+        if (targets.isNotEmpty()) Section(if (targets.size > 1) "Следующие цели" else "Следующая цель") {
+            targets.take(3).forEachIndexed { i, slot ->
                 if (i > 0) Hairline()
-                forma.app.ui.components.ListRow(o.name, (o.primary.map { it.ru } + o.equipment.ru).joinToString(" · ")) {
-                    nav.push(forma.app.ui.Screen.Exercise(o.id))
+                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    NumText(if (ex.load == LoadKind.TIMED) "${slot.reps} с" else forma.app.ui.Texts.weightReps(ex, slot.weight!!, slot.reps), style = T.number(22.sp))
+                    Text(targetWhere(slot.slotKey, ex.load == LoadKind.TIMED, program, settings, repo), style = T.secondary(14.sp))
+                    // One session without a step up is an ordinary one: said from the second.
+                    if (slot.stalls > 1) Text("Без роста ${slot.stalls} ${Ru.plural(slot.stalls, "тренировку", "тренировки", "тренировок")} подряд.", style = T.secondary(14.sp))
+                }
+            }
+        }
+        if (mine.isNotEmpty()) Section("Последние тренировки") {
+            mine.groupBy { it.workoutId }.entries.reversed().take(6).forEachIndexed { i, (_, sets) ->
+                if (i > 0) Hairline()
+                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                    Text(shortDate(LocalDate.ofEpochDay(sets.first().epochDay)), style = T.secondary(13.sp))
+                    // As the summary writes them, the weight once with its unit: «82,5 кг × 6, 6, 6», «по 14 кг × 10, 8»,
+                    // «+10 кг × 8», «помощь 15 кг × 8» (23 November: «82,5×6  82,5×6  82,5×6» had no unit).
+                    NumText(setsLine(ex, sets.map { it.weight to it.reps }), style = T.number(16.sp, FontWeight.SemiBold))
+                }
+            }
+        }
+        Column {
+            // The rest a tap away: how to do it, how many reps a weight allows, the heaviest set, similar exercises.
+            forma.core.model.Cues.of(ex.id)?.let { cue -> Fold("Как делать") { Text(cue, style = T.body(15.sp)) } }
+            // From the number above, not the engine's smoothed working estimate a few kilos behind it: «1 повтор до отказа»
+            // said 132,5 under «≈ 143,5 кг» for one bench.
+            if (now != null && ex.load == LoadKind.EXTERNAL) Fold("Сколько раз смогу с весом") {
+                listOf(1, 3, 5, 8, 10, 12).forEachIndexed { i, r ->
+                    if (i > 0) Hairline()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+                        Text("${Ru.reps(r)} до отказа", style = T.body(14.sp), modifier = Modifier.weight(1f))
+                        // Down to the step of this gym (the user's own, else the exercise's): "you can do it" must not
+                        // promise more than the estimate, nor a weight the gym does not have.
+                        val load = OneRm.loadFor(now, r)
+                        val on = settings.onSteps(ex)
+                        NumText(forma.app.ui.Texts.load(ex, on.floorW(load)), style = T.number(14.sp, FontWeight.Bold))
+                    }
+                }
+            }
+            val similar = remember(exerciseId) { repo.alternativesFor(exerciseId).take(5) }
+            if (similar.isNotEmpty()) Fold("Похожие упражнения") {
+                similar.forEachIndexed { i, o ->
+                    if (i > 0) Hairline()
+                    forma.app.ui.components.ListRow(o.name, (o.primary.map { it.ru } + o.equipment.ru).joinToString(" · ")) {
+                        nav.push(forma.app.ui.Screen.Exercise(o.id))
+                    }
                 }
             }
         }
@@ -142,7 +143,7 @@ fun ExerciseScreen(exerciseId: String) {
             forma.app.ui.components.GhostButton("Убрать из списка", {
                 scope.launch { repo.archiveCustom(ex.id); nav.back() }
             }, Modifier.fillMaxWidth())
-            Text("История останется, упражнение просто перестанет предлагаться.", style = T.secondary(12.sp))
+            Text("История останется, упражнение просто перестанет предлагаться.", style = T.secondary(13.sp))
         }
     }
 }
@@ -165,15 +166,4 @@ private fun targetWhere(slotKey: String, timed: Boolean, program: forma.core.pla
         days.isNotEmpty() -> "$what · ${days.joinToString(", ")}"
         else -> "$what · сейчас такого диапазона в плане нет"
     }
-}
-
-/** A title that opens what is under it, in place. */
-@Composable
-private fun Fold(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    Text(
-        if (open) "$title ▴" else "$title ›", style = T.body(15.sp, FontWeight.SemiBold).copy(color = F.c.accent),
-        modifier = Modifier.clickable(onClickLabel = title) { open = !open }.padding(vertical = 6.dp),
-    )
-    if (open) Column(content = content)
 }

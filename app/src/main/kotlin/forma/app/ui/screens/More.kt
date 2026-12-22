@@ -39,7 +39,7 @@ fun MoreScreen() {
             Hairline()
             ListRow("Упражнения", icon = Ic.dumbbell, iconTint = F.c.accent) { nav.push(Screen.Library()) }
             Hairline()
-            ListRow("Люди и друзья", icon = Ic.user, iconTint = F.c.accent) { nav.push(Screen.Friends) }
+            ListRow("Люди", icon = Ic.user, iconTint = F.c.accent) { nav.push(Screen.Friends) }
             Hairline()
             ListRow("Вес тела", icon = Ic.scale, iconTint = F.c.accent) { nav.push(Screen.Body) }
         }

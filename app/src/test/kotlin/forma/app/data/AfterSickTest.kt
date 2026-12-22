@@ -129,7 +129,7 @@ class AfterSickTest {
         // Not a hard session in its place either: easy, said why.
         val w = repo.runFor(SessionKind.RUN_QUALITY, thursday)
         assertEquals(RunType.EASY, w.type)
-        assertTrue("После перерыва не начинаем с контрольного" in w.note, w.note)
+        assertTrue("Контрольный будет в следующий тяжёлый день" in w.note, w.note)
         // Back running (Thursday done): the trial on the next hard day with fresh legs.
         ran(repo, thursday)
         assertNotNull(repo.trialDay(thursday.plusDays(1)))

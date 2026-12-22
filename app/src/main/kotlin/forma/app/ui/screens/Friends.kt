@@ -50,6 +50,7 @@ import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.NumText
 import forma.app.ui.components.PrimaryButton
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.StatTile
 import forma.app.ui.components.TopBar
@@ -232,7 +233,7 @@ private class SharingCalls {
 
 private fun addText(r: AddResult) = when (r) {
     AddResult.REQUESTED -> "Запрос отправлен. Когда друг примет его, вы увидите тренировки друг друга."
-    AddResult.ACCEPTED -> "Готово — вы друзья."
+    AddResult.ACCEPTED -> "Готово, вы друзья."
     AddResult.ALREADY -> "Вы уже друзья."
     AddResult.NOT_FOUND -> "Такого кода нет. Проверь буквы и цифры."
     AddResult.SELF -> "Это твой код. Впиши код друга."
@@ -309,7 +310,7 @@ fun FriendsContent(
         TopBar("Люди", "Открытые профили, друзья и сообщения", onBack = onBack)
         if (!ui.signedIn) {
             FCard(gap = 10.dp) {
-                Text("Люди и друзья работают через облако", style = T.title(20.sp))
+                Text("Профили и сообщения работают через облако", style = T.title(20.sp))
                 Text("Войди или создай аккаунт. Тогда ты увидишь тех, кто открыл профиль, сможешь добавить друзей по коду и писать им.", style = T.secondary(14.sp))
                 PrimaryButton("Войти в облако", onSignIn, Modifier.fillMaxWidth())
             }
@@ -332,7 +333,7 @@ fun FriendsContent(
         // Not to someone shown to all: the friends' switch alone hides nothing from anybody then (the hint on «Люди» says
         // where to turn that off).
         if (me != null && ui.fresh && me.shareActivity && !me.listed) {
-            Banner("Друзья увидят твои тренировки, веса, пробежки и программу. Не хочешь — выключи «Тренировки и прогресс» ниже.", F.c.accent)
+            Banner("Друзья увидят твои тренировки, веса, пробежки и программу. Отключить можно ниже, в «Тренировки и прогресс».", F.c.accent)
         }
         if (me != null) {
             FCard(gap = 10.dp) {
@@ -359,9 +360,9 @@ fun FriendsContent(
                     },
                     style = T.secondary(13.sp),
                 )
-                Toggle("Тренировки и прогресс", "Что делал, веса, пробежки, программа", me.shareActivity) { onSharing(it, me.shareBody) }
+                Toggle("Тренировки и прогресс", "Тренировки, веса, пробежки, программа", me.shareActivity) { onSharing(it, me.shareBody) }
                 Toggle("Вес тела", "График веса за полгода", me.shareBody) { onSharing(me.shareActivity, it) }
-                Text("Маршруты пробежек, возраст, пульс и заметки друзья не видят никогда.", style = T.secondary(12.sp))
+                Text("Маршруты пробежек, возраст, пульс и заметки друзья не видят никогда.", style = T.secondary(13.sp))
             }
         }
 
@@ -375,8 +376,7 @@ fun FriendsContent(
 
         val incoming = ui.friends.filter { it.incoming }
         if (incoming.isNotEmpty()) {
-            SectionLabel("Хотят дружить")
-            FCard(gap = 0.dp) {
+            Section("Хотят дружить", gap = 0.dp) {
                 incoming.forEachIndexed { i, f ->
                     if (i > 0) Hairline()
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -391,8 +391,7 @@ fun FriendsContent(
         val friends = ui.friends.filter { it.accepted }
         val outgoing = ui.friends.filter { it.state == "outgoing" }
         if (friends.isNotEmpty() || outgoing.isNotEmpty()) {
-            SectionLabel("Друзья")
-            FCard(gap = 0.dp) {
+            Section("Друзья", gap = 0.dp) {
                 friends.forEachIndexed { i, f ->
                     if (i > 0) Hairline()
                     forma.app.ui.components.ListRow(
@@ -436,7 +435,7 @@ private fun PeopleSection(ui: FriendsUi, onListed: (Boolean) -> Unit, onPerson: 
                 else "Сейчас тебя видят только друзья",
                 me.listed,
             ) { onListed(it) }
-            Text("Маршруты, возраст, рост, пульс и заметки не видит никто. Вес тела виден, только если включён «Вес тела» для друзей.", style = T.secondary(12.sp))
+            Text("Маршруты, возраст, рост, пульс и заметки не видит никто. Вес тела виден, только если включён «Вес тела» для друзей.", style = T.secondary(13.sp))
         }
     }
     if (ui.people.isEmpty()) {
@@ -765,7 +764,7 @@ fun PersonStats(p: FriendProgress, today: LocalDate = LocalDate.now()) {
     if (strength.isNotEmpty()) {
         FCard(gap = 6.dp) {
             SectionLabel("Сила за год")
-            Text("Сколько поднимет на 1 раз", style = T.secondary(12.sp))
+            Text("Сколько поднимет на 1 раз", style = T.secondary(13.sp))
             strength.forEach { (id, values) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(Catalog.find(id)?.name ?: id, style = T.body(14.sp), modifier = Modifier.weight(1f).padding(end = 8.dp), maxLines = 2)

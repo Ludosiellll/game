@@ -79,7 +79,7 @@ class DoneAheadUiTest {
         show(repo)
         compose.waitUntil(10_000) {
             settle()
-            compose.onAllNodesWithText("Заранее — за сб", substring = true, ignoreCase = true).fetchSemanticsNodes().size >= 2
+            compose.onAllNodesWithText("Заранее, за сб", substring = true, ignoreCase = true).fetchSemanticsNodes().size >= 2
         }
         compose.onNodeWithText("Понедельник, 26 октября").performScrollTo().assertExists()
         compose.onNodeWithText("Завтра, суббота").assertDoesNotExist()

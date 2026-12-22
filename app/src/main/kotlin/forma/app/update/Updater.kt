@@ -364,7 +364,7 @@ object Updater {
         val theirs = certs(apk)
         val ours = mine?.let(::certs)
         // An archive whose signature cannot be read here (some Android versions): the system checks it on install.
-        if (theirs.isNotEmpty() && !ours.isNullOrEmpty() && theirs != ours) return "Обновление подписано другим ключом — ставить его нельзя."
+        if (theirs.isNotEmpty() && !ours.isNullOrEmpty() && theirs != ours) return "Обновление подписано другим ключом. Ставить его нельзя."
         return null
     }
 

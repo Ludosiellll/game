@@ -170,8 +170,8 @@ class MyExercisesRepoTest {
                 FormaTheme(Looks.byId("carbon")) { MyExercisesScreen() }
             }
         }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Сейчас: Приседания со штангой", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasText("Сейчас: Приседания со штангой", substring = true)).performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Приседания со штангой", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("Приседания со штангой", substring = true)).performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNode(hasContentDescription("Нравится: Гакк-присед")).performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("«Приседания со штангой» → «Гакк-присед»")).fetchSemanticsNodes().isNotEmpty() }

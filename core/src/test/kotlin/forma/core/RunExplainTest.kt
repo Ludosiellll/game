@@ -84,7 +84,7 @@ class RunExplainTest {
         }
         val review = RunReview.of(RunReview.Run(w, laps, rpe = 9, durationSec = 1800), goal)
         val how = review.first { it.title == "Как прошла пробежка" }
-        assertTrue("3 из 8 в темпе" in how.text && "быстрее — 3" in how.text && "медленнее — 2" in how.text, how.text)
+        assertTrue("3 из 8 в темпе" in how.text && "быстрее 3" in how.text && "медленнее 2" in how.text, how.text)
         assertTrue("Последний отрезок медленнее первого" in how.text, how.text)
         assertEquals(-1, how.tone)
         // A 9 over the 7 meant: said against the plan, in no warning colour, and without the plan's decision (that is
@@ -140,7 +140,7 @@ class RunExplainTest {
         val light = RunExplain.of(RunPlan.goalPace(state, goal, 230, cutback = true), goal).next
         assertTrue("облегчённая неделя" in light && "следующий шаг" !in light, light)
         val full = RunExplain.of(RunPlan.goalPace(state, goal, 230), goal).next
-        assertTrue("в темпе цели (медленнее не больше чем на 3 %) и с оценкой до 8 — следующий шаг" in full, full)
+        assertTrue("в темпе цели с оценкой до 8, и откроется следующий шаг" in full, full)
         assertTrue("облегчённая неделя" in RunExplain.of(RunPlan.intervals(state, cutback = true), goal).next)
         assertTrue("обычной длины" in RunExplain.of(RunPlan.easy(state), goal).next)
         assertTrue("не закончена" in RunExplain.of(RunPlan.long(state), goal).next)

@@ -170,9 +170,9 @@ class WeekAndLoadTest {
             val s = LoadStory.of(loads, monday.plusDays(d.toLong()))
             val text = LoadExplain.fatigue(s)
             when (s.zone) {
-                LoadStory.Zone.BALANCE -> assertTrue("примерно равна" in text, "$d ${s.today.formPct} $text")
-                LoadStory.Zone.BUILDING, LoadStory.Zone.REST -> assertTrue("выше" in text, text)
-                else -> assertTrue("ниже" in text, text)
+                LoadStory.Zone.BALANCE -> assertTrue("как обычно" in text, "$d ${s.today.formPct} $text")
+                LoadStory.Zone.BUILDING, LoadStory.Zone.REST -> assertTrue("тяжелее" in text, text)
+                else -> assertTrue("легче" in text, text)
             }
         }
         assertTrue(LoadExplain.fitness(LoadStory.of(loads, monday)).startsWith("Тренированность"))

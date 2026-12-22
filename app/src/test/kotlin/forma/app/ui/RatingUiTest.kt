@@ -73,7 +73,7 @@ class RatingUiTest {
         compose.onNodeWithText("Сохранить").performClick()
         compose.waitUntil(10_000) {
             settle()
-            compose.onAllNodesWithText("план заново решил", substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("пересчитаны по ней", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(4, runBlocking { repo.db.workouts().get(id)!!.rpe })
         kotlin.test.assertTrue(runBlocking { repo.store.runStateNow().easyMinutes } >= 30)

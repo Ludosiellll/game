@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -80,13 +81,8 @@ fun MyExercisesScreen() {
     }
 
     ScrollScreen {
-        TopBar("Мои упражнения", "Что нравится и что не хочешь делать", onBack = { nav.back() })
-        Text(
-            "Отметь в каждом движении, какие упражнения тебе нравятся и какие не хочешь делать. Понравившиеся встанут на места " +
-                "своего движения, а «не хочу» заменю похожими. Основа плана останется: на месте приседа будет присед, " +
-                "главными — многосуставные упражнения.",
-            style = T.secondary(14.sp),
-        )
+        TopBar("Мои упражнения", onBack = { nav.back() })
+        Text("Что нравится, встанет в план. Что не хочешь делать, заменю похожим.", style = T.body(15.sp))
         GhostButton("Спросить тренера, что выбрать", { nav.push(Screen.Coach("Помоги выбрать упражнения под меня в «Мои упражнения»: что мне подойдёт и почему?")) }, Modifier.fillMaxWidth())
         val data = loaded
         if (data == null || likes == null) {
@@ -95,7 +91,7 @@ fun MyExercisesScreen() {
         }
         val (groups, rules) = data
         if (groups.isEmpty()) {
-            Text("В плане нет зала — выбирать не из чего.", style = T.secondary(14.sp))
+            Text("В плане нет зала, поэтому выбирать пока не из чего.", style = T.secondary(14.sp))
             return@ScrollScreen
         }
         groups.forEach { g ->
@@ -109,17 +105,13 @@ fun MyExercisesScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        SectionLabel(g.pattern.ru)
-                        Text("Сейчас: " + g.now.map { Catalog.find(it.second)?.name ?: it.second }.distinct().joinToString(", "), style = T.body(15.sp, FontWeight.SemiBold))
-                        Text(
-                            listOfNotNull(
-                                liked.takeIf { it.isNotEmpty() }?.let { l -> "Нравится: " + l.joinToString(", ") { Catalog.find(it)?.name ?: it } },
-                                unwanted.takeIf { it.isNotEmpty() }?.let { l -> "Не хочу: " + l.joinToString(", ") { Catalog.find(it)?.name ?: it } },
-                            ).joinToString(" · ").ifEmpty { "Выбор за приложением" },
-                            style = T.secondary(13.sp),
-                        )
+                        Text(g.pattern.ru, style = T.body(16.sp, FontWeight.SemiBold))
+                        Text(nowLine(g), style = T.secondary(14.sp))
+                        // Only what is marked: «Выбор за приложением» under every movement said nothing.
+                        liked.takeIf { it.isNotEmpty() }?.let { l -> Text("Нравится: " + l.joinToString(", ") { Catalog.find(it)?.name ?: it }, style = T.body(14.sp)) }
+                        unwanted.takeIf { it.isNotEmpty() }?.let { l -> Text("Не хочу: " + l.joinToString(", ") { Catalog.find(it)?.name ?: it }, style = T.body(14.sp)) }
                     }
-                    Icon(Ic.chevron, null, tint = F.c.text3, modifier = Modifier.size(18.dp))
+                    Icon(Ic.chevron, null, tint = F.c.text3, modifier = Modifier.size(16.dp).rotate(if (open == key) -90f else 90f))
                 }
                 if (open == key) {
                     options.forEach { ex ->
@@ -127,8 +119,8 @@ fun MyExercisesScreen() {
                         val why = Picks.unavailable(ex, rules)
                         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(ex.name, style = T.body(15.sp, FontWeight.SemiBold).let { if (why != null) it.copy(color = F.c.text3) else it })
-                            Cues.of(ex.id)?.let { Text(it, style = T.secondary(12.sp), maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                            if (why != null) Text("Пока нельзя: $why", style = T.secondary(12.sp))
+                            Cues.of(ex.id)?.let { Text(it, style = T.secondary(13.sp), maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                            if (why != null) Text("Пока нельзя: $why", style = T.secondary(13.sp))
                             else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val isLiked = ex.id in liked
                                 val isUnwanted = ex.id in draftDislikes
@@ -161,7 +153,7 @@ fun MyExercisesScreen() {
         }
         saved?.let { r ->
             Text(
-                if (r.swaps.isEmpty()) "Сохранено. План уже такой." else "Сохранено. План поменялся — вернуть можно здесь же, сняв отметки.",
+                if (r.swaps.isEmpty()) "Сохранено. План уже такой." else "Сохранено. План поменялся. Сними отметки, и всё вернётся.",
                 style = T.body(14.sp).copy(color = F.c.good),
             )
         }
@@ -169,13 +161,27 @@ fun MyExercisesScreen() {
             scope.launch { saved = repo.setPicks(likesOf(), draftDislikes) }
         }, Modifier.fillMaxWidth())
         if (settings.likes.isNotEmpty() || settings.dislikes.isNotEmpty()) {
-            GhostButton("Сбросить всё — план как был", {
+            GhostButton("Сбросить отметки", {
                 likes = emptyMap()
                 dislikes = emptyList()
                 scope.launch { saved = repo.setPicks(emptyMap(), emptySet()) }
             }, Modifier.fillMaxWidth())
         }
     }
+}
+
+/**
+ * What stands in the movement's places now: «Жим в тренажёре, Жим гантелей лёжа». An exercise of another movement put
+ * there by hand is said so: a lateral raise under «Разгибания на трицепс» read as a mistake of the app (22 December).
+ */
+private fun nowLine(g: TrainingRepository.PickGroup): String {
+    val now = g.now.map { it.second }.distinct().map { id -> Catalog.find(id) to id }
+    val (own, other) = now.partition { (ex, _) -> ex == null || ex.pattern == g.pattern }
+    fun names(l: List<Pair<Exercise?, String>>) = l.joinToString(", ") { (ex, id) -> ex?.name ?: id }
+    return listOfNotNull(
+        names(own).ifEmpty { null },
+        names(other).ifEmpty { null }?.let { "твоя замена: $it" },
+    ).joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
 
 /** The exercises of [g]'s movement to choose from: the ones in the plan now first, then the rest, the unavailable last. */

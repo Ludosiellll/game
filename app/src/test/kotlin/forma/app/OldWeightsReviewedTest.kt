@@ -67,7 +67,10 @@ class OldWeightsReviewedTest {
     @After fun tearDown() = db.close()
 
     /** His 27.10 pull-ups on a plan of 22.5 × 7, then what the older version stored: 22.5 × 7, a near miss. */
-    private suspend fun oldVersionAfter27(): String {
+    private suspend fun oldVersionAfter27(
+        sets: List<Triple<Double, Int, Int>> = listOf(Triple(25.0, 8, 3), Triple(30.0, 7, 0), Triple(30.0, 6, 0)),
+        said: HoldReason = HoldReason.NEAR_MISS,
+    ): String {
         at(d27, 9)
         val key = repo.liftPlan("upper_a", d27).items.first { it.exerciseId == "pullup" }.slot.key
         // His 22.10 session left it (no break before 27.10).
@@ -76,7 +79,7 @@ class OldWeightsReviewedTest {
         val id = repo.startLift("upper_a", d27)
         val item = repo.planOf(db.workouts().get(id)!!)!!.items.first { it.exerciseId == "pullup" }
         assertEquals(22.5 to 7, item.prescription.weight to item.prescription.reps)
-        for ((w, reps, rir) in listOf(Triple(25.0, 8, 3), Triple(30.0, 7, 0), Triple(30.0, 6, 0))) {
+        for ((w, reps, rir) in sets) {
             clock += 4 * 60 * 1000
             repo.logSet(id, item, w, reps, rir)
         }
@@ -86,7 +89,7 @@ class OldWeightsReviewedTest {
         db.state().upsertSlot(db.state().slot(key)!!.copy(weight = 22.5, reps = 7, stalls = 1, steady = 0))
         val w = db.workouts().get(id)!!
         val s = AppJson.decodeFromString(LiftSummary.serializer(), w.summaryJson!!)
-        val old = s.copy(reports = s.reports.map { if (it.exerciseId == "pullup") it.copy(outcome = Outcome.Hold(22.5, 7, HoldReason.NEAR_MISS)) else it })
+        val old = s.copy(reports = s.reports.map { if (it.exerciseId == "pullup") it.copy(outcome = Outcome.Hold(22.5, 7, said)) else it })
         db.workouts().update(w.copy(summaryJson = AppJson.encodeToString(LiftSummary.serializer(), old)))
         return key
     }
@@ -102,6 +105,39 @@ class OldWeightsReviewedTest {
         db.state().upsertSlot(db.state().slot(key)!!.copy(weight = 22.5))
         repo.reviewWeights()
         assertEquals(22.5, db.state().slot(key)!!.weight)
+    }
+
+    /** 22.12: eight in every set on a target of 7, the last to failure, was held at 7 — reviewed too, and the session's words with it. */
+    @Test fun repsMadeInEverySetAreReviewed() = runBlocking<Unit> {
+        val key = oldVersionAfter27(List(2) { Triple(22.5, 8, 1) } + Triple(22.5, 8, 0), HoldReason.CONSOLIDATE)
+        at(LocalDate.of(2026, 10, 28), 20)
+        repo.reviewWeights()
+        assertEquals(22.5 to 8, db.state().slot(key)!!.let { it.weight to it.reps })
+        val told = db.workouts().allDone().last().summaryJson!!.let { AppJson.decodeFromString(LiftSummary.serializer(), it) }
+            .reports.first { it.exerciseId == "pullup" }.outcome
+        assertEquals(Outcome.AddReps(22.5, 7, 8), told, "the history says what the plan is now")
+    }
+
+    /** Two exercises of one session corrected (Denis, 18.12: the press and the row): the second one's words wrote over the first's. */
+    @Test fun bothExercisesOfOneSessionAreTold() = runBlocking<Unit> {
+        at(d27, 9)
+        val names = repo.liftPlan("upper_a", d27).items.filter { forma.core.model.Catalog[it.exerciseId].load != forma.core.model.LoadKind.TIMED }.take(2)
+        for (i in names) db.state().upsertSlot(SlotStateEntity(i.slot.key, i.exerciseId, 60.0, i.slot.repMin, 0, 0, 3, clock - 5 * 86_400_000L, linear = false))
+        at(d27, 11)
+        val id = repo.startLift("upper_a", d27)
+        val items = repo.planOf(db.workouts().get(id)!!)!!.items.filter { x -> names.any { it.exerciseId == x.exerciseId } }
+        for (i in items) for (rir in listOf(1, 1, 0)) { clock += 240_000; repo.logSet(id, i, i.prescription.weight!!, i.prescription.reps + 1, rir) }
+        repo.finishLift(id, 7)
+        for (i in items) db.state().upsertSlot(db.state().slot(i.slot.key)!!.copy(weight = i.prescription.weight, reps = i.prescription.reps))
+        val w = db.workouts().get(id)!!
+        val s = AppJson.decodeFromString(LiftSummary.serializer(), w.summaryJson!!)
+        val old = s.copy(reports = s.reports.map { r -> r.copy(outcome = items.first { it.exerciseId == r.exerciseId }.prescription.let { Outcome.Hold(it.weight!!, it.reps, HoldReason.CONSOLIDATE) }) })
+        db.workouts().update(w.copy(summaryJson = AppJson.encodeToString(LiftSummary.serializer(), old)))
+
+        at(LocalDate.of(2026, 10, 28), 20)
+        repo.reviewWeights()
+        val told = AppJson.decodeFromString(LiftSummary.serializer(), db.workouts().get(id)!!.summaryJson!!).reports.associate { it.exerciseId to it.outcome }
+        for (i in items) assertEquals(Outcome.AddReps(i.prescription.weight!!, i.prescription.reps, i.prescription.reps + 1), told[i.exerciseId], i.name)
     }
 
     @Test fun aWeightChangedSinceStays() = runBlocking<Unit> {

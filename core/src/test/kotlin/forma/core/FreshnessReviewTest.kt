@@ -66,7 +66,7 @@ class FreshnessReviewTest {
         assertEquals(today, d.recovered)
         assertTrue(s.zone != LoadStory.Zone.REST)
         val text = LoadExplain.dip(d, s.today.formPct)
-        assertTrue("нужен был отдых" in text && "сейчас" !in text, text)
+        assertTrue("Вернулась к" in text && "сейчас" !in text, text)
     }
 
     /**

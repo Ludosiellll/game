@@ -110,8 +110,8 @@ object ProgramGenerator {
         if (swapped.isEmpty()) return templates to null
         val bar = swapped.keys.mapNotNull { Catalog.find(it)?.bar }.max()
         val pairs = swapped.entries.joinToString(", ") { (from, to) -> "вместо «${Catalog[from].name}» — «${Catalog[to].name}»" }
-        return out to (pairs.replaceFirstChar { it.uppercase() } + ": пустой гриф весит ${forma.core.text.Ru.kg(bar)} кг, для начала это тяжело, " +
-            "а гантели начинаются с пары килограммов. Окрепнешь — штангу можно вернуть заменой упражнения.")
+        return out to (pairs.replaceFirstChar { it.uppercase() } + ": пустой гриф весит ${forma.core.text.Ru.kg(bar)} кг, для начала это много. " +
+            "Штангу потом можно вернуть заменой упражнения.")
     }
 
     /**
@@ -120,8 +120,7 @@ object ProgramGenerator {
      */
     private fun manyLifts(profile: Profile, lifts: Int, own: Boolean): String? =
         if (own && profile.experience == Experience.NOVICE && lifts > 3) {
-            "Новичку для роста хватает 3 тренировок в зале в неделю: на $lifts устанешь сильнее, а расти будешь почти так же. " +
-                "Если тяжело — убери день-другой зала."
+            "Для начала хватает 3\u00A0тренировок в зале в неделю. На $lifts рост почти такой же, а усталости больше."
         } else null
 
     /**

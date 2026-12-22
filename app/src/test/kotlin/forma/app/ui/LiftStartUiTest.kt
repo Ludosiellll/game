@@ -185,7 +185,7 @@ class LiftStartUiTest {
         compose.onNodeWithText("Закончить «${titleOf(p, liftOn(p, 2))}»").performClick()
         settle()
         assertEquals(Screen.Workout(old), waitFor { nav.current.takeIf { it is Screen.Workout } } ?: nav.current)
-        assertTrue(texts("Как тяжело было в целом?").isNotEmpty())
+        assertTrue(texts("Насколько тяжело было?").isNotEmpty())
     }
 
     /** The same session of the same day (back from the stadium) just opens; another day's of the same session does not. */
@@ -196,7 +196,7 @@ class LiftStartUiTest {
         val open = runBlocking { repo.startLift(liftOn(p, 4), thursday) }
         val nav = Navigator(Screen.Today)
         show(repo, nav) { TodayScreen() }
-        compose.onNodeWithText("Начать тренировку").performScrollTo().performClick()
+        compose.onNodeWithText("Продолжить тренировку").performScrollTo().performClick()
         settle()
         assertEquals(Screen.Workout(open), waitFor { nav.current.takeIf { it is Screen.Workout } } ?: nav.current)
         assertTrue(texts("Удалить и начать").isEmpty())

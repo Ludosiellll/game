@@ -90,7 +90,7 @@ fun TokensScreen(load: (suspend () -> TokenUsage)? = null) {
                         style = T.secondary(13.sp),
                     )
                 }
-                Text("Считается с 5 ноября, когда подключили DeepSeek.", style = T.secondary(12.sp).copy(color = F.c.text3), modifier = Modifier.padding8())
+                Text("Считается с 5 ноября, когда подключили DeepSeek.", style = T.secondary(13.sp).copy(color = F.c.text3), modifier = Modifier.padding8())
             }
             FCard(gap = 0.dp) {
                 SectionLabel("Последние запросы")
@@ -116,7 +116,7 @@ fun TokensScreen(load: (suspend () -> TokenUsage)? = null) {
                 SectionLabel("Как тратить меньше")
                 Text(
                     "С каждым вопросом тренеру уходят сводка тренировок и вся переписка, поэтому длинная переписка делает каждый вопрос дороже. " +
-                        "Новая тема — начни переписку заново. Не больше 6 вопросов в секунду и 120 в минуту. " +
+                        "Для новой темы начни новый разговор. Не больше 6 вопросов в секунду и 120 в минуту. " +
                         "Если DeepSeek не ответит или токены кончатся, тренер ответит через Gemini.",
                     style = T.secondary(13.sp),
                 )

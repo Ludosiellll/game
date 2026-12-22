@@ -320,12 +320,12 @@ object PlanAdvisor {
         // The person's own swaps, seen in the plan itself: what they swapped away is theirs to bring back, not the advisor's.
         val ownSwaps = days.flatMap { it.items }.filter { !it.added && it.planId != it.exerciseId }
         val h = input.habits.let { h0 ->
-            val swappedAway = ownSwaps.associate { it.planId to "ты сам заменил на «${name(it.exerciseId)}»" }
+            val swappedAway = ownSwaps.associate { it.planId to "заменено на «${name(it.exerciseId)}»" }
             val toMachines = ownSwaps.count { find(it.planId)?.equipment !in MACHINES && find(it.exerciseId)?.equipment in MACHINES }
             val fromMachines = ownSwaps.count { find(it.planId)?.equipment in MACHINES && find(it.exerciseId)?.equipment !in MACHINES }
             h0.copy(
                 avoided = swappedAway + h0.avoided,
-                avoidsHard = h0.avoidsHard ?: ownSwaps.firstOrNull { it.planId in HARD }?.let { "«${name(it.planId)}» ты сам заменил на «${name(it.exerciseId)}»" },
+                avoidsHard = h0.avoidsHard ?: ownSwaps.firstOrNull { it.planId in HARD }?.let { "«${name(it.planId)}», заменено на «${name(it.exerciseId)}»" },
                 machinesFirst = h0.machinesFirst || toMachines > fromMachines,
             )
         }
@@ -359,17 +359,15 @@ object PlanAdvisor {
                     .filter { it != ex.id && it !in present && find(it)?.let { a -> a.compound == ex.compound || i.role == SlotRole.ACCESSORY } == true }
                 if (alts.isNotEmpty()) changes += Change(
                     "skip:$k", Kind.SWAP, d.templateId, d.title, i.planId, i.exerciseId, alts, null, null, null, null,
-                    "«${ex.name}» ты пропускаешь в $n из $of последних тренировок. Похоже, неудобно или не нравится. " +
-                        "Вот другие упражнения на ту же мышцу${m?.let { " (${it.ru.lowercase()})" } ?: ""}: пусть в плане будет то, что ты правда делаешь.",
+                    "«${ex.name}» пропущено в $n из $of последних тренировок. Вот замены на ту же мышцу${m?.let { " (${it.ru.lowercase()})" } ?: ""}.",
                     2, added = i.added,
-                ) else held += "«${ex.name}» ты пропускаешь в $n из $of тренировок. Замены на ту же мышцу я не нашёл. Убрать упражнение можно в «Плане»."
+                ) else held += "«${ex.name}» пропущено в $n из $of тренировок. Замены на ту же мышцу нет, убрать упражнение можно в «Плане»."
                 continue
             }
             val usual = h.doneSets[k] ?: continue
             if (usual in 1 until i.sets) changes += Change(
                 "real:$k", Kind.SETS, d.templateId, d.title, i.planId, i.exerciseId, listOf(i.exerciseId), i.sets, usual, null, null,
-                "«${ex.name}»: обычно ты делаешь ${Ru.sets(usual)} из ${i.sets}. Поставь в план $usual — так план совпадёт с тем, что ты " +
-                    "делаешь, и время тренировки посчитается верно.",
+                "«${ex.name}»: обычно ты делаешь ${Ru.sets(usual)} из ${i.sets}. С $usual в плане время тренировки посчитается верно.",
                 3, added = i.added,
             )
         }
@@ -378,8 +376,8 @@ object PlanAdvisor {
         // (sleep, food, a lighter week), not the exercises: then only the longest stuck gets another variation.
         val stuck = days.flatMap { d -> d.items.filter { i -> i.role != SlotRole.ACCESSORY && (input.stalled[i.exerciseId] ?: 0) >= STALL_WEEKS }.map { d to it } }
         val manyStuck = stuck.size >= MANY_STUCK
-        val warning = if (manyStuck) "Сразу в ${stuck.size} основных упражнениях веса стоят на месте. Обычно это значит, что телу не хватает отдыха. " +
-            "Сначала сон, еда и лёгкая неделя. Замену предлагаю только там, где веса стоят дольше всего." else null
+        val warning = if (manyStuck) "Сразу в ${stuck.size} основных упражнениях веса стоят на месте. Обычно так бывает, когда мало отдыха. " +
+            "Начни со сна, еды и лёгкой недели." else null
         val stallFor = if (manyStuck) stuck.sortedByDescending { (_, i) -> input.stalled[i.exerciseId] ?: 0 }.take(1) else stuck
         for ((d, i) in stallFor) {
             val weeks = input.stalled[i.exerciseId] ?: continue
@@ -393,8 +391,7 @@ object PlanAdvisor {
             if (alts.isEmpty()) continue
             changes += Change(
                 "stall:${d.templateId}:${i.planId}", Kind.SWAP, d.templateId, d.title, i.planId, i.exerciseId, alts, null, null, null, null,
-                "«${ex.name}»: ${Ru.weeks(weeks)} без нового рекорда. Попробуй на 4–6 недель другой вариант того же движения: " +
-                    "другой угол, хват или пауза. Мышцы получат новую нагрузку, и вес обычно снова растёт. Потом можно вернуть прежнее — сила сохранится.",
+                "«${ex.name}»: ${Ru.weeks(weeks)} без рекорда. Другой вариант того же движения на 4–6\u00A0недель обычно сдвигает вес, потом можно вернуть прежний.",
                 1, added = i.added,
             )
         }
@@ -407,14 +404,12 @@ object PlanAdvisor {
                 val turned = h.avoided.entries.firstOrNull { (id, _) -> find(id)?.let { it.pattern == Pattern.LUNGE && it.compound } == true }
                 val easiest = listOf("step_up", "reverse_lunge", "split_squat").firstOrNull(usable)
                 if (turned != null) {
-                    held += "Упражнения на одной ноге полезны для бега: на каждом шаге ты приземляешься на одну ногу. Но «${name(turned.key)}» " +
-                        "${turned.value} — это твой выбор, обратно не предлагаю." +
-                        (easiest?.let { " Захочешь попробовать — проще всего «${name(it)}» без веса или с лёгкими гантелями." } ?: "")
+                    held += "Упражнения на одной ноге полезны для бега, но «${name(turned.key)}» обратно не предлагаю (${turned.value})." +
+                        (easiest?.let { " Проще всего начать с «${name(it)}» без веса." } ?: "")
                 } else legDay()?.let { d ->
                     changes += Change(
                         "oneleg:add", Kind.ADD, d.templateId, d.title, null, null, prefer(ONE_LEG), null, 3, 8 to 12, 120,
-                        "В плане нет упражнений на одной ноге. А в беге ты на каждом шаге приземляешься на одну ногу. " +
-                            "Так тренируются сила и устойчивость таза и колена.",
+                        "На каждом шаге бега ты приземляешься на одну ногу, а упражнений на одной ноге в плане нет.",
                         2,
                     )
                 }
@@ -422,23 +417,21 @@ object PlanAdvisor {
             if (!raceSoon && !has { it.id == "nordic_curl" || it.id == "glute_ham_raise" }) legDay()?.let { d ->
                 val nordic = prefer(listOf("nordic_curl", "glute_ham_raise"))
                 val curl = cur().flatMap { it.items }.firstOrNull { find(it.exerciseId)?.pattern == Pattern.KNEE_FLEXION }
-                val why = "В беге задняя поверхность бедра работает, растягиваясь. Особенно в быстрых отрезках — там она чаще всего и травмируется."
+                val why = "Быстрый бег сильнее всего нагружает заднюю поверхность бедра."
                 when {
                     nordic.isNotEmpty() -> changes += Change(
                         "add:nordic", Kind.ADD, d.templateId, d.title, null, null, nordic, null, 2, 4 to 8, 90,
-                        "$why Нордические сгибания тренируют её именно так. В исследованиях они снижали такие травмы примерно вдвое. " +
-                            "Первые две недели делай по 1 подходу: с непривычки мышцы сильно болят." +
-                            (if (h.likesHard) "" else " Упражнение тяжёлое и непривычное. Не хочешь — нажми «Не предлагать»."),
+                        "$why Нордические сгибания её укрепляют. Упражнение тяжёлое и непривычное, первые две недели делай по 1\u00A0подходу.",
                         2,
                     )
                     // Not for one who avoids hard unusual exercises: the curl they do, done slower, gives part of it.
                     curl != null -> held += "Нордические сгибания не предлагаю: " +
-                        (h.avoided["nordic_curl"]?.let { "их $it" } ?: h.avoidsHard?.let { "$it — похоже, тяжёлые непривычные упражнения тебе не нравятся" } ?: "ты их не делаешь") +
-                        ". Часть той же пользы даст «${name(curl.exerciseId)}», если опускать вес медленно, за 3–4 секунды. $why"
+                        (h.avoided["nordic_curl"] ?: h.avoidsHard?.let { "похожее по тяжести уже не подошло ($it)" } ?: "в плане их нет") +
+                        ". Похожую пользу даст «${name(curl.exerciseId)}», если опускать вес медленно, 3–4\u00A0секунды."
                     else -> prefer(listOf("seated_leg_curl", "leg_curl")).takeIf { it.isNotEmpty() }?.let { opts ->
                         changes += Change(
                             "add:hamstrings", Kind.ADD, d.templateId, d.title, null, null, opts, null, 2, 10 to 15, 75,
-                            "$why Сгибание ног тренирует её так же, если опускать вес медленно, за 3–4 секунды. Ничего непривычного.",
+                            "$why Сгибание ног её укрепит, если опускать вес медленно, 3–4\u00A0секунды.",
                             2,
                         )
                     }
@@ -447,8 +440,7 @@ object PlanAdvisor {
             if (!raceSoon && !noCalves && !has { it.id == "seated_calf" }) legDay()?.let { d ->
                 changes += Change(
                     "add:seated_calf", Kind.ADD, d.templateId, d.title, null, null, listOf("seated_calf").filter(usable), null, 3, 12 to 20, 60,
-                    "На каждом шаге бега больше всего работает камбаловидная мышца, она лежит под икроножной. Подъёмы на носки стоя " +
-                        "качают в основном икроножную. А сидя, с согнутым коленом, работает как раз камбаловидная. Это защищает ахилл и голень.",
+                    "На каждом шаге бега больше всего работает мышца под икроножной. Подъём на носки сидя нагружает именно её.",
                     2,
                 )
             }
@@ -460,8 +452,7 @@ object PlanAdvisor {
         if (!raceSoon && has { it.lowerBody && it.compound } && !has { it.pattern == Pattern.HINGE && it.compound }) legDay()?.let { d ->
             changes += Change(
                 "add:hinge", Kind.ADD, d.templateId, d.title, null, null, prefer(listOf("rdl", "db_rdl", "single_leg_rdl")), null, 3, 6 to 10, 120,
-                "Ноги в плане есть, а упражнений с наклоном вперёд нет. Без них задняя поверхность бедра и ягодицы недорабатывают. " +
-                    "А от них зависят сила толчка и здоровая спина. Проще всего начать с румынской тяги.",
+                "Упражнений с наклоном вперёд в плане нет, без них задняя поверхность бедра и ягодицы недорабатывают. Проще всего начать с румынской тяги.",
                 2,
             )
         }
@@ -474,9 +465,9 @@ object PlanAdvisor {
         val sessions = days.sumOf { it.times }
         val shortNow = volume(cur(), find).let { v -> MUSCLES.filter { m -> floorOf(m).let { lo -> lo > 0 && (v[m] ?: 0.0) < lo - 1 } } }
         val oneDayShort = sessions == 1 && shortNow.size >= 3
-        if (oneDayShort) held += "Зал раз в неделю, а подходов не хватает сразу на ${shortNow.size} " +
-            "${Ru.plural(shortNow.size, "мышцу", "мышцы", "мышц")} (${shortNow.joinToString(", ") { it.ru.lowercase() }}). В одну тренировку " +
-            "всё не влезет. Лучше добавь второй день в зале: «План» → «Изменить цель, дни и данные». Тогда предложу, что в него поставить."
+        if (oneDayShort) held += "Зал раз в неделю, поэтому подходов не хватает на ${shortNow.size} " +
+            "${Ru.plural(shortNow.size, "мышцу", "мышцы", "мышц")} (${shortNow.joinToString(", ") { it.ru.lowercase() }}). " +
+            "Добавь второй день в «План» → «Цель, дни и данные»."
 
         // 3b. A runner who wants bigger legs, below the band (research legs-norm-for-runners+D3 and part (a) of one-leg-day,
         // the owner's decision of 25 Nov: his gym plan changes only by what he takes, Egor's copy decides for itself). A
@@ -546,8 +537,7 @@ object PlanAdvisor {
                     if (opts.isNotEmpty()) {
                         val c = Change(
                             "legs:after-run", Kind.ADD, d.templateId, d.title, null, null, opts, null, 2, 10 to 15, 90,
-                            "2\u00A0подхода ${ON_DAY[weekday - 1]} в конце тренировки после бега, с запасом 2–3\u00A0повтора и без «+»: так ноги " +
-                                "работают дважды в неделю" + (legTitle?.let { ", и пропуск тренировки «$it» не оставит неделю без них" } ?: "") + ".",
+                            "2\u00A0подхода ${ON_DAY[weekday - 1]} в конце тренировки после бега, с запасом 2–3\u00A0повтора и без «+». Ноги будут работать дважды в неделю.",
                             2,
                         )
                         val longer = over(c)
@@ -596,8 +586,8 @@ object PlanAdvisor {
                     val o = find(i.exerciseId)!!.primary.first()
                     changes += Change(
                         "rebalance:${m.name}:${i.planId}", Kind.SWAP, d.templateId, d.title, i.planId, i.exerciseId, iso, null, null, null, null,
-                        "${m.ru}: ${setsText(v0)} в неделю, а норма — $low–$high. Зато ${o.ru.lowercase()} — ${setsText(vol0[o] ?: 0.0)}, это с запасом. " +
-                            "Замена перенесёт подходы туда, где их мало, и тренировка не станет длиннее.",
+                        "${m.ru}: ${setsText(v0)} в неделю при норме $low–$high. " +
+                            "${o.ru}: ${setsText(vol0[o] ?: 0.0)}, часть перейдёт сюда.",
                         2, added = i.added,
                     )
                     continue
@@ -612,8 +602,7 @@ object PlanAdvisor {
                     val to = minOf(MAX_SETS_ADVISED, i.sets + need)
                     changes += Change(
                         "vol:${m.name}:${i.planId}", Kind.SETS, d.templateId, d.title, i.planId, i.exerciseId, listOf(i.exerciseId), i.sets, to, null, null,
-                        "${m.ru}: ${setsText(v0)} в неделю, а норма для твоей цели — $low–$high. Проще всего добавить ${Ru.sets(to - i.sets)} " +
-                            "в упражнение, которое уже качает эту мышцу. Новое не нужно, и времени почти не прибавится.",
+                        "${m.ru}: ${setsText(v0)} в неделю при норме $low–$high. Проще всего добавить ${Ru.sets(to - i.sets)} сюда, время почти не вырастет.",
                         2, added = i.added,
                     )
                     need -= (to - i.sets) * d.times
@@ -627,7 +616,7 @@ object PlanAdvisor {
                     val add = day?.let {
                         Change(
                             "add:${m.name}:${iso.first()}", Kind.ADD, it.templateId, it.title, null, null, iso, null, 3, if (m in LEGS) 8 to 12 else 10 to 15, 75,
-                            "${m.ru}: ${setsText(v0)} в неделю, а норма для твоей цели — $low–$high. Упражнений именно на эту мышцу в плане почти нет.",
+                            "${m.ru}: ${setsText(v0)} в неделю при норме $low–$high, упражнений на неё в плане почти нет.",
                             2,
                         )
                     }
@@ -635,8 +624,7 @@ object PlanAdvisor {
                     val sm0 = input.sessionMinutes
                     val longer = add?.let { c -> minutes(apply(cur(), listOf(c)).first { it.templateId == c.templateId }, input.timeRatio) }
                     if (add != null && (sm0 == null || longer!! <= sm0 + 10)) changes += add
-                    else if (add != null) held += "${m.ru}: ${setsText(v0)} в неделю, а норма — $low–$high. Но с тем, что предложено выше, «${add.dayTitle}» " +
-                        "уже около ${longer} мин, а у тебя $sm0. Ещё одно упражнение не влезет. Будет больше времени или ещё день в зале — предложу."
+                    else if (add != null) held += "${m.ru}: ${setsText(v0)} в неделю при норме $low–$high. Ещё одно упражнение не влезет, «${add.dayTitle}» и так около ${longer} мин при твоих $sm0."
                 }
             } else if (v0 > high + 2 && v > high + 2) {
                 val target = cur().flatMap { d -> d.items.map { d to it } }
@@ -669,8 +657,7 @@ object PlanAdvisor {
             if (!has { it.pattern == Pattern.REAR_DELT }) upperDayFor(now, find, input.timeRatio)?.let { d ->
                 changes += Change(
                     "add:pull", Kind.ADD, d.templateId, d.title, null, null, prefer(listOf("face_pull", "reverse_fly", "reverse_pec_deck")), null, 3, 12 to 20, 60,
-                    "Жимов в неделе ${Ru.sets(push0)}, а тяг — $pulls. Так плечи заваливаются вперёд. Тяга к лицу уравновешивает жимы: " +
-                        "работают задняя часть плеча и лопатки. Плечам так здоровее.",
+                    "Жимов в неделе ${Ru.sets(push0)}, а тяг — $pulls. Тяга к лицу их уравновесит, плечам так легче.",
                     3,
                 )
             }
@@ -693,8 +680,7 @@ object PlanAdvisor {
             val saves = ((last.restSec + 45) / 60.0 * input.timeRatio).roundToInt()
             changes += Change(
                 "time:${d.templateId}:${last.planId}", Kind.SETS, d.templateId, d.title, last.planId, last.exerciseId, listOf(last.exerciseId), last.sets, last.sets - 1, null, null,
-                "«${d.title}» идёт около $min мин, а у тебя $sm. Если убрать подход ${if (last.role == SlotRole.ACCESSORY) "в добивающем упражнении" else "во вспомогательном упражнении"}, " +
-                    "сэкономишь около $saves мин. Главное останется.",
+                "«${d.title}» идёт около $min мин, а у тебя $sm. Минус один подход здесь сэкономит около $saves мин.",
                 3, added = last.added,
             )
         }
@@ -748,11 +734,11 @@ object PlanAdvisor {
         }
         val n = final.size
         val summary = when {
-            n == 0 -> "План уже хорошо собран под твою цель — менять нечего."
-            final.any { it.priority == 1 } -> "$n ${Ru.plural(n, "предложение", "предложения", "предложений")}. Главное — веса стоят в основных " +
-                "упражнениях. Выбирай сам: план поменяется только там, где ты отметишь."
-            else -> "$n ${Ru.plural(n, "предложение", "предложения", "предложений")} на выбор. План и так рабочий, это мелкие улучшения. " +
-                "Поменяется только то, что ты отметишь."
+            n == 0 -> "Менять нечего, план подходит под твою цель."
+            final.any { it.priority == 1 } -> "$n ${Ru.plural(n, "предложение", "предложения", "предложений")}. Начни с упражнений, где веса стоят на месте. " +
+                "Поменяется только то, что отметишь."
+            else -> "$n ${Ru.plural(n, "предложение", "предложения", "предложений")}. " +
+                "Поменяется только то, что отметишь."
         }
         return Advice(days, final, table, fine, ranges, summary, warning, held, hidden = h.hidden.size, nudge = nudge)
     }

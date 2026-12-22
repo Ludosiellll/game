@@ -1,6 +1,6 @@
 package forma.app.ui
 
-import forma.app.ui.screens.prescriptionLine
+import forma.app.ui.screens.prescriptionBig
 import forma.app.ui.screens.setsLine
 import forma.core.model.Catalog
 import forma.core.strength.Prescription
@@ -28,9 +28,6 @@ class SetsLineTest {
     }
 
     @Test fun dumbbellsInThePlanLineAreSaidPerHand() {
-        assertEquals(
-            "По 14 кг, 3 по 10. Стоп, когда можешь ещё 2.",
-            prescriptionLine(Catalog["db_curl"], Prescription(14.0, 10, 3, 2, calibrate = false)),
-        )
+        assertEquals("3×10 · по 14 кг", plain(prescriptionBig(Catalog["db_curl"], Prescription(14.0, 10, 3, 2, calibrate = false))))
     }
 }

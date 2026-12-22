@@ -41,7 +41,7 @@ class PlanAdvisorTest {
         assertTrue(ids.none { it.startsWith("oneleg") || it == "add:nordic" }, ids.toString())
         assertTrue(a.changes.none { "bulgarian" in it.options || "nordic_curl" in it.options })
         assertTrue(
-            a.held.any { "«Болгарские сплит-приседания» ты сам заменил на «Разгибание ног» — это твой выбор, обратно не предлагаю" in it && "«Зашагивания на тумбу»" in it },
+            a.held.any { "«Болгарские сплит-приседания» обратно не предлагаю (заменено на «Разгибание ног»)" in it && "«Зашагивания на тумбу»" in it },
             a.held.toString(),
         )
         assertTrue(a.held.any { it.startsWith("Нордические сгибания не предлагаю") && "«Сгибание ног лёжа», если опускать вес медленно" in it }, a.held.toString())
@@ -184,7 +184,7 @@ class PlanAdvisorTest {
         val days = denis()
         val a = PlanAdvisor.advise(input(days).copy(sessionMinutes = 40, timeRatio = 1.3))
         assertTrue(a.changes.any { it.id.startsWith("time:") }, a.changes.map { it.id }.toString())
-        assertTrue(a.changes.first { it.id.startsWith("time:") }.why.contains(" мин. Главное останется."))
+        assertTrue(a.changes.first { it.id.startsWith("time:") }.why.contains("Минус один подход здесь сэкономит около"))
         // A day that fits as it is is not cut for what the advisor itself adds: the addition says how long the day gets.
         // 48 min since the longer rests of 31.10 (it was 44).
         val fits = PlanAdvisor.advise(input(days).copy(sessionMinutes = 48))

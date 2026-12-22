@@ -163,12 +163,12 @@ fun LibraryScreen(mode: LibraryMode) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "«Только сегодня» — план не меняется. «Насовсем» — это упражнение заменит «${current?.name}» во всех " +
-                            "следующих тренировках. Вернуть можно в «Плане».",
+                        "«Только сегодня» план не меняет. «Насовсем» заменит «${current?.name}» во всех " +
+                            "следующих тренировках, вернуть можно в «Плане».",
                         style = T.secondary(14.sp),
                     )
                     change?.let { (was, now) ->
-                        Text("«${swap.name}» — на одну мышцу, поэтому повторы другие: ${swapNote(was, now)}.", style = T.secondary(14.sp).copy(color = F.c.text))
+                        Text("Это упражнение на одну мышцу, поэтому повторы другие: ${swapNote(was, now)}.", style = T.secondary(14.sp).copy(color = F.c.text))
                     }
                 }
             },
@@ -196,7 +196,7 @@ fun LibraryScreen(mode: LibraryMode) {
             title = { Text("Добавить «${add.name}»?", style = T.title(20.sp)) },
             text = {
                 Text(
-                    "«Только сегодня» — план не меняется. «В план насовсем» — упражнение будет в каждой тренировке " +
+                    "«Только сегодня» план не меняет. «В план насовсем» добавит его в каждую тренировку " +
                         "«${title ?: "этого дня"}», после остальных. Подходы, повторы и отдых меняются в «Плане», там же его можно убрать.",
                     style = T.secondary(14.sp),
                 )
@@ -244,7 +244,8 @@ private fun ExerciseRow(ex: Exercise, onClick: () -> Unit) {
             )
             // How to do it, short: a beginner chooses by the movement, not by a name.
             forma.core.model.Cues.of(ex.id)?.let {
-                Text(it, style = T.secondary(12.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                // The first sentence whole: two lines of a cue stopped in the middle of a phrase.
+                Text(it.substringBefore(". ").trimEnd('.') + ".", style = T.secondary(13.sp))
             }
         }
     }

@@ -19,7 +19,7 @@ class StrideVoiceTest {
         assertTrue(ahead.any { "4 по 15 секунд" in it && "30 секунд трусцы" in it }, "$ahead")
         val first = cues.filterIsInstance<Cue.Stride>().first { it.on && it.n == 1 }
         val go = CoachText.say(w, RunEvent.Timeline(first), gps = true)!!
-        assertTrue("пошёл" in go && go.length < 60, go)
+        assertTrue("вперёд" in go && go.length < 60, go)
     }
 
     /**

@@ -414,7 +414,8 @@ class TrainingRepository(
     /**
      * Weights older versions left, reviewed once ([WEIGHTS_REVIEW]): the latest session of every rep range evaluated
      * again by the current rules. Only upward — sets done heavier than planned, which versions before 27.10 did not
-     * count (Denis: pull-ups 22.5 × 7 planned after 25 × 8 with 3 left, 30 × 7, 30 × 6), help on pull-ups not needed.
+     * count (Denis: pull-ups 22.5 × 7 planned after 25 × 8 with 3 left, 30 × 7, 30 × 6), help on pull-ups not needed;
+     * 2 (22.12): a lighter first set on the way up, reps past the target in every set.
      * A weight changed since that session (by the coach, by a later session) is not that session's and stays.
      */
     suspend fun reviewWeights(notify: Boolean = true) {
@@ -462,7 +463,10 @@ class TrainingRepository(
                     novice = profile.experience == Experience.NOVICE, recentBest = recentBest(ex.id, w.epochDay, w.id),
                 )
                 val to = ev.state.weight ?: continue
-                if (to <= now + 1e-9) continue
+                // The same weight with more reps, where every set had them (75 × 8, 8, 7 kept as 75 × 6 before 22.12), counts too.
+                val asked = ev.outcome as? Outcome.AddReps
+                val moreReps = asked != null && kotlin.math.abs(to - now) < 1e-9 && row.reps == p.reps && ev.state.reps > row.reps
+                if (to <= now + 1e-9 && !moreReps) continue
                 db.state().upsertSlot(
                     row.copy(
                         weight = to, reps = ev.state.reps, stalls = ev.state.stalls, misses = ev.state.misses, steady = ev.state.steady,
@@ -471,6 +475,13 @@ class TrainingRepository(
                         updatedAt = row.updatedAt + 1,
                     ),
                 )
+                // The session's own words follow: the history said «Снова 68 кг × 8» while the plan had 76.
+                // Read again: another exercise of the same session may have had its words corrected just before.
+                db.workouts().get(w.id)?.let { fresh ->
+                    val sum = liftSummaryOf(fresh) ?: return@let
+                    val told = sum.copy(reports = sum.reports.map { if (it.exerciseId == item.exerciseId) it.copy(outcome = ev.outcome) else it })
+                    db.workouts().update(fresh.copy(summaryJson = AppJson.encodeToString(LiftSummary.serializer(), told)))
+                }
                 changed = true
             }
             if (changed && notify) onChange()
@@ -521,10 +532,10 @@ class TrainingRepository(
         const val LOOP_KEPT = "loop_kept_"
 
         /** The review of weights older versions left ([reviewWeights]); a new one when the rules change how sets count. */
-        const val WEIGHTS_REVIEW = 1
+        const val WEIGHTS_REVIEW = 2
 
         /** Why a heavy lift has no warm-up: nothing lighter than the work itself (the empty bar, the lightest load). */
-        private const val NO_LIGHTER = "Разминка — первый подход: вес и так самый лёгкий. Сделай его медленно, следи за техникой."
+        private const val NO_LIGHTER = "Разминка здесь первый подход: легче веса нет. Сделай его медленно, следи за техникой."
 
         /** Why a main lift with the body alone (or with help) has no ramp: nothing lighter than the body without help. */
         private const val BODY_FIRST = "Первый подход и есть разминка, сделай его медленно."
@@ -722,7 +733,7 @@ class TrainingRepository(
         /** No trial within this many days after being sick. */
         const val SICK_NO_TRIAL_DAYS = 7
         /** Why the first gym session after being sick is lighter, said in it. */
-        const val SICK_LIFT = "После болезни тренировка полегче: меньше подходов и вес легче, до отказа не доходи. Прогресс и план от этого не собьются."
+        const val SICK_LIFT = "После болезни тренировка полегче. Меньше подходов, вес легче, без отказа."
 
         /** Every pause as [from, until]: the ones before and the last one. */
         private fun pausesOf(s: Settings): List<List<Long>> =
@@ -1107,8 +1118,8 @@ class TrainingRepository(
                 ex.load == LoadKind.TIMED -> item
                 // Nothing lighter than the work itself: the empty bar or the lightest load.
                 heavy && fresh -> item.copy(warmups = emptyList(), noWarmUp = NO_LIGHTER)
-                !ex.compound -> item.copy(warmups = emptyList(), noWarmUp = "Разминка не нужна: упражнение на одну мышцу, первый подход сам её разогреет.")
-                !fresh -> item.copy(warmups = emptyList(), noWarmUp = "Разминка не нужна: ${ex.primary.joinToString(", ") { it.ru.lowercase() }} уже в работе после прошлых упражнений.")
+                !ex.compound -> item.copy(warmups = emptyList(), noWarmUp = "Без разминки, первый подход сам разогреет мышцу.")
+                !fresh -> item.copy(warmups = emptyList(), noWarmUp = "Без разминки, ${ex.primary.joinToString(", ") { it.ru.lowercase() }} уже в работе.")
                 // A main lift with the body alone (or with help): no ramp below it without help, said why — as for any main lift.
                 item.slot.role == SlotRole.MAIN && ex.load == LoadKind.BODYWEIGHT_PLUS -> item.copy(warmups = emptyList(), noWarmUp = BODY_FIRST)
                 else -> item
@@ -2365,7 +2376,7 @@ class TrainingRepository(
         // for the hard one.
         if (kind == SessionKind.RUN_QUALITY) easedUntil(store.settingsNow(), date)?.let { until ->
             val e = runFor(SessionKind.RUN_EASY, date, light, road, trial, minutes)
-            return e.copy(note = "По твоей просьбе в этот день лёгкий бег вместо тяжёлого — до ${Ru.date(LocalDate.ofEpochDay(until))}. " + e.note)
+            return e.copy(note = "По твоей просьбе в этот день лёгкий бег вместо тяжёлого до ${Ru.date(LocalDate.ofEpochDay(until))}. " + e.note)
         }
         // A due trial goes on its own day ([trialDay]): not on a hard day too soon after the legs.
         @Suppress("NAME_SHADOWING") val trial = trial ?: (kind != SessionKind.RUN_QUALITY || trialDay(date) == date)
@@ -2396,7 +2407,7 @@ class TrainingRepository(
         // Back from being sick: the first runs easy, no reps and no strides, whatever the day holds.
         val sickLeft = easyAfterSick(date)
         val sickNote = "После болезни начинаем мягко: ещё $sickLeft ${Ru.plural(sickLeft, "лёгкая пробежка", "лёгкие пробежки", "лёгких пробежек")}, " +
-            "без отрезков и ускорений. Беги так, чтобы получалось говорить. Станет хуже — остановись и отметь «Болею»: здоровье важнее плана. "
+            "без отрезков и ускорений. Беги так, чтобы получалось говорить. Станет хуже, остановись и отметь «Болею». "
         // The taper's strides wait, as any, while easy runs are owed after a long break.
         val taperStrides = if (st.returnEasy > 0) 0 else 4
         // Being sick and a break come before the taper: race-pace reps and strides came right after «Болею» or ten days
@@ -2411,8 +2422,8 @@ class TrainingRepository(
                 RunPlan.easy(guess ?: st, lighter, date.toEpochDay()).let { if (guess != null) RunPlan.provisional(it) else it }.let {
                     it.copy(
                         note = (
-                            if (needsTest(st, date, goal)) "После перерыва не начинаем с контрольного. Сегодня лёгкий бег, чтобы втянуться, а контрольный — в следующий тяжёлый день. "
-                            else "После перерыва не начинаем с тяжёлой пробежки. Сегодня лёгкий бег, чтобы втянуться, а тяжёлые — со следующего тяжёлого дня. "
+                            if (needsTest(st, date, goal)) "Контрольный будет в следующий тяжёлый день. "
+                            else "Тяжёлый бег вернётся в следующий тяжёлый день. "
                             ) + it.note,
                     )
                 }
@@ -2495,8 +2506,8 @@ class TrainingRepository(
      */
     private suspend fun habitsOf(program: Program, settings: Settings, today: LocalDate): forma.core.plan.PlanAdvisor.Habits {
         val avoided = mutableMapOf<String, String>()
-        settings.removed.forEach { avoided[it] = "ты убрал из плана" }
-        settings.dislikes.forEach { avoided.putIfAbsent(it, "ты отметил «не хочу»") }
+        settings.removed.forEach { avoided[it] = "убрано из плана" }
+        settings.dislikes.forEach { avoided.putIfAbsent(it, "отмечено «не хочу»") }
         // Only what can be done where the person trains (at home: no machines, no barbell).
         store.profileNow()?.takeIf { it.gear != forma.core.model.Gear.GYM }?.let { p ->
             Catalog.all.filter { !p.gear.fits(it, p.pullupBar) }.forEach { avoided.putIfAbsent(it.id, "нечем делать: ${p.gear.ru.lowercase()}") }
@@ -2535,9 +2546,9 @@ class TrainingRepository(
             }
         }
         // Nordic curls said not to propose: a sign against hard unusual exercises too.
-        if ("add:nordic" in settings.adviceHidden) avoided.putIfAbsent("nordic_curl", "ты просил не предлагать")
+        if ("add:nordic" in settings.adviceHidden) avoided.putIfAbsent("nordic_curl", "отмечено «Не предлагать»")
         val name = { id: String -> Catalog.find(id)?.name ?: id }
-        val avoidsHard = avoided.entries.firstOrNull { it.key in forma.core.plan.PlanAdvisor.HARD }?.let { "«${name(it.key)}» ${it.value}" }
+        val avoidsHard = avoided.entries.firstOrNull { it.key in forma.core.plan.PlanAdvisor.HARD }?.let { "«${name(it.key)}», ${it.value}" }
         return forma.core.plan.PlanAdvisor.Habits(
             avoided = avoided, doneSets = doneSets, skipped = skipped, avoidsHard = avoidsHard,
             likesHard = likesHard && avoidsHard == null, hidden = settings.adviceHidden,
@@ -2838,7 +2849,7 @@ class TrainingRepository(
             race != null -> "забег ${Ru.date(LocalDate.ofEpochDay(race))} сам покажет форму, до него контрольного нет"
             easyAfterSick(from) > 0 || sickEnd(settings, from)?.let { day - it <= SICK_NO_TRIAL_DAYS } == true -> "после болезни сначала лёгкие пробежки"
             paused(settings, from) -> "пауза в плане"
-            hard.isNotEmpty() && hard.all { d -> settings.easyRunDays[d.day]?.let { it >= day } == true } -> "в тяжёлые дни сейчас лёгкий бег (ease_run_day)"
+            hard.isNotEmpty() && hard.all { d -> settings.easyRunDays[d.day]?.let { it >= day } == true } -> "в тяжёлые дни сейчас лёгкий бег"
             else -> "в ближайшие 2 недели нет свободного тяжёлого дня"
         }
     }

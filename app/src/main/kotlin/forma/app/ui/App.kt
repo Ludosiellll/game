@@ -246,6 +246,6 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(label: String, i
                 contentAlignment = Alignment.Center,
             ) { Icon(icon, null, tint = if (bloom && selected) F.c.accent else color, modifier = Modifier.size(22.dp)) }
         }
-        Text(labelText(label), style = T.body(if (poster) 12.sp else 11.sp, if (selected) FontWeight.ExtraBold else FontWeight.SemiBold).copy(color = color))
+        Text(labelText(label), style = T.body(12.sp, if (selected) FontWeight.ExtraBold else FontWeight.SemiBold).copy(color = color))
     }
 }

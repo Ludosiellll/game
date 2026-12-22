@@ -316,7 +316,7 @@ class CoachActionsTest {
         estimate(p, 64.0)
         // Within 25 % but past what the estimate gives for the range's reps: «цель 4 повтора» at a weight good for one.
         val why = refused(call(CoachActions.WEIGHT, "exercise" to p.exerciseId, "kg" to 72.5)).why
-        assertTrue("расчётному максимуму" in why, why)
+        assertTrue("на один раз сейчас" in why, why)
         // Within reach: a card to accept, its reps from the estimate.
         assertEquals(CoachActions.Mode.CONFIRM, ready(call(CoachActions.WEIGHT, "exercise" to p.exerciseId, "kg" to 62.5)).mode)
     }

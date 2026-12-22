@@ -48,7 +48,7 @@ fun LineChart(
     val grid = F.c.line
     val labelColor = F.c.text3
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontFamily = F.type.text, fontSize = 10.sp, color = labelColor)
+    val labelStyle = TextStyle(fontFamily = F.type.text, fontSize = 11.sp, color = labelColor)
     Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = description }) {
         val all = series.flatMap { it.values } + listOfNotNull(reference)
         if (all.isEmpty()) return@Canvas
@@ -103,7 +103,7 @@ fun BarChart(
     floor: Double = 0.0,
 ) {
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontFamily = F.type.text, fontSize = 10.sp, color = F.c.text3)
+    val labelStyle = TextStyle(fontFamily = F.type.text, fontSize = 11.sp, color = F.c.text3)
     val radius = if (F.shape.pill) 4.dp else 0.dp
     val base = F.c.line
     Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = description }) {
@@ -207,7 +207,7 @@ fun TrendChart(
     val ink = F.c.text
     val dotColor = F.c.strength
     val ring = F.c.bg
-    val small = TextStyle(fontFamily = F.type.text, fontSize = 11.sp, color = muted)
+    val small = TextStyle(fontFamily = F.type.text, fontSize = 12.sp, color = muted)
     val label = TextStyle(fontFamily = F.type.text, fontSize = 12.sp, color = ink)
     Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = description }) {
         if (points.isEmpty() && dots.isEmpty()) return@Canvas
@@ -304,7 +304,7 @@ fun WeekBars(
     val ink = F.c.text
     val warn = F.c.warn
     val line = F.c.line
-    val small = TextStyle(fontFamily = F.type.text, fontSize = 11.sp, color = muted)
+    val small = TextStyle(fontFamily = F.type.text, fontSize = 12.sp, color = muted)
     Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = description }) {
         if (values.isEmpty()) return@Canvas
         val xBand = 16.dp.toPx()

@@ -127,9 +127,9 @@ class NoviceReviewTest {
         )
         val program = ProgramGenerator.generate(profile, monday)
         assertEquals(5, program.week.days.sumOf { d -> d.sessions.count { it.kind == SessionKind.LIFT } })
-        assertTrue(program.week.notes.any { "3 тренировок" in it }, "${program.week.notes}")
+        assertTrue(program.week.notes.any { "3\u00A0тренировок" in it }, "${program.week.notes}")
         // Three days: nothing to say.
         val three = ProgramGenerator.generate(profile.copy(gymDays = setOf(1, 3, 5), trainingDays = setOf(1, 3, 5)), monday)
-        assertTrue(three.week.notes.none { "3 тренировок" in it }, "${three.week.notes}")
+        assertTrue(three.week.notes.none { "3\u00A0тренировок" in it }, "${three.week.notes}")
     }
 }

@@ -174,7 +174,7 @@ object CoachTalk {
     private suspend fun act(repo: TrainingRepository, call: CoachCall, eased: MutableSet<String>): CoachChatAct {
         val kind = easierKind(call)
         if (kind != null && kind in eased) {
-            val why = if (call.name == CoachActions.RUN_PACE) "1 шаг за ответ: темпы в этом ответе уже спокойнее." else "1 ступень за ответ: эта пробежка в этом ответе уже легче."
+            val why = if (call.name == CoachActions.RUN_PACE) "Темпы уже стали спокойнее, второй раз за ответ не меняю." else "Эта пробежка уже стала легче, второй раз за ответ не меняю."
             return CoachChatAct(call, why, null, CoachActState.REFUSED)
         }
         val c = runCatching { CoachActions.prepare(repo, call) }.getOrElse { return CoachChatAct(call, "Не получилось разобрать изменение.", null, CoachActState.REFUSED) }

@@ -59,6 +59,18 @@ import kotlin.math.roundToInt
 object CoachActions {
     enum class Mode { AUTO, CONFIRM }
 
+    /** A reason that speaks of the reader as of someone else («по просьбе человека», «хочет перенести»). */
+    private val ABOUT_PERSON = Regex("человек|пользовател|по просьбе|^(хочет|просит|попросил)", RegexOption.IGNORE_CASE)
+
+    /** The names of the calls a refusal gives the model: «(set_week)», «(pace easy)», «(next)». */
+    private val CALL_NAMES = Regex(" ?\\([a-z_ ]+\\)")
+
+    /** The coach's reason for the card's «Почему:», or null: a reason about the reader in the third person says nothing. */
+    fun reason(why: String?): String? = why?.trim()?.takeIf { it.isNotEmpty() && !ABOUT_PERSON.containsMatchIn(it) }
+
+    /** What the app answered to a call, without the names of calls meant for the model. */
+    fun forPerson(text: String): String = text.replace(CALL_NAMES, "")
+
     /** A call of the model checked: [Ready] or [Refused]. */
     sealed interface Checked { val call: CoachCall }
 
@@ -96,7 +108,7 @@ object CoachActions {
     /** The screens [OPEN] can show, by their key: the name said to the person. */
     val SCREENS = linkedMapOf(
         "today" to "Сегодня", "plan" to "План", "progress" to "Прогресс", "history" to "История", "exercises" to "Упражнения",
-        "my_exercises" to "Мои упражнения", "ideal_plan" to "Идеальный план", "friends" to "Люди и друзья", "body" to "Вес тела",
+        "my_exercises" to "Мои упражнения", "ideal_plan" to "Идеальный план", "friends" to "Люди", "body" to "Вес тела",
         "cloud" to "Облако и копия", "profile" to "Цель, дни и данные", "gym_goal" to "Цель в зале",
         "settings" to "Оформление и звук", "calculators" to "Калькуляторы", "help" to "Как пользоваться",
     )
@@ -289,7 +301,7 @@ object CoachActions {
 
     /** Every change says why, in the person's terms: the card shows it (the model often calls without any text). */
     // A getter: [declarations] above is built before a stored value here would be.
-    private val WHY get() = Param("why", "string", "почему это меняешь — коротко и просто, для человека, по его данным и правилам приложения")
+    private val WHY get() = Param("why", "string", "причина одной фразой до 12 слов: её читает сам собеседник после слова «Почему:». На «ты» или без лица («Вчера был тяжёлый бег, ногам нужен день»), без слов «человек», «он», «хочет», «просит», «по просьбе»")
 
     /** A number from the model; not one (text, NaN, infinity) — null. */
     private fun JsonObject.num(key: String): Double? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }
@@ -351,14 +363,14 @@ object CoachActions {
         },
         Field("double", "зал и бег в один день", { if (it.doubleDays) "можно" else "нет" }) { p, f -> p.copy(doubleDays = f.doubleDays) },
         Field("minutes", "тренировка", { "до ${it.sessionMinutes} мин" }) { p, f -> p.copy(sessionMinutes = f.sessionMinutes) },
-        Field("gear", "где занимается", { p -> p.gear.ru + if (p.gear == Gear.GYM) "" else if (p.pullupBar) ", есть турник" else ", без турника" }) { p, f ->
+        Field("gear", "где тренировки", { p -> p.gear.ru + if (p.gear == Gear.GYM) "" else if (p.pullupBar) ", есть турник" else ", без турника" }) { p, f ->
             p.copy(gear = f.gear, pullupBar = f.pullupBar)
         },
         Field("experience", "опыт в зале", { p ->
             when (p.experience) { Experience.NOVICE -> "новичок"; Experience.INTERMEDIATE -> "средний"; Experience.ADVANCED -> "опытный" }
         }) { p, f -> p.copy(experience = f.experience) },
         Field("level", "бег сейчас", { p ->
-            when (p.runLevel) { RunLevel.NONE -> "пока не пробегает 20 минут подряд"; RunLevel.BASE -> "пробегает 20–30 минут"; RunLevel.TRAINED -> "бегает регулярно, с быстрыми отрезками" }
+            when (p.runLevel) { RunLevel.NONE -> "меньше 20\u00A0минут подряд"; RunLevel.BASE -> "20–30\u00A0минут подряд"; RunLevel.TRAINED -> "регулярно, с быстрыми отрезками" }
         }) { p, f -> p.copy(runLevel = f.runLevel) },
         Field("weight", "вес тела", { "${Ru.kg(it.bodyWeightKg)} кг" }) { p, f -> p.copy(bodyWeightKg = f.bodyWeightKg) },
         Field("height", "рост", { p -> p.heightCm?.let { "$it см" } ?: "не указан" }) { p, f -> p.copy(heightCm = f.heightCm) },
@@ -648,8 +660,8 @@ object CoachActions {
                     prof?.liftGoal, prof?.liftGoal?.date?.let { it - today.toEpochDay() }, prof?.liftGoal?.let { name(it.exerciseId) },
                 )
                 // A week or more moves the lifting block: the person says; and so when it costs a goal.
-                either(n < 7 && risk == null, withRisk("Пауза на ${days(n)}, до ${Ru.date(until)}: тренировок не ждём, пропуски не копятся." +
-                    (if (n >= 7) " Силовой блок начнётся заново с недели возвращения." else ""), risk)) {
+                either(n < 7 && risk == null, withRisk("Пауза на ${days(n)}, до ${Ru.date(until)}. Пропуски не копятся." +
+                    (if (n >= 7) " После неё цикл в зале начнётся заново." else ""), risk)) {
                     val was = before()
                     repo.pause(today, until)
                     CoachCall("undo_pause", JsonObject(was + args("setFrom" to today.toEpochDay(), "setUntil" to until.toEpochDay(), "left" to leftNow())))
@@ -724,7 +736,7 @@ object CoachActions {
                 val min = a.int("minutes") ?: return no("Не сказано, сколько минут.")
                 val program = repo.store.programNow() ?: return no("Нет плана.")
                 val st = repo.store.runStateNow()
-                if (!st.canRunContinuously) return no("Пока бег чередуется с ходьбой: длину ведёт лестница приложения.")
+                if (!st.canRunContinuously) return no("Пока бег чередуется с ходьбой, длину ставит план.")
                 val middle = repo.store.profileNow()?.runGoal?.middleDistance == true
                 val cap = ProgramGenerator.runCaps(program, middle).easyMax
                 // Today's run counts (the next easy run is after it), as the plan counts it and as the summary says.
@@ -742,7 +754,7 @@ object CoachActions {
                     min > limit -> return no("Сейчас можно до $limit мин: " + when (limit) {
                         cap -> "это потолок лёгкого бега под твою цель."
                         up -> "больше чем на 15 % за неделю не прибавляем — так меньше риск травм."
-                        else -> "не длиннее 110 % самой длинной пробежки за месяц."
+                        else -> "это на 10\u00A0% больше самой длинной за месяц."
                     })
                 }
                 // What «Сегодня» will start next: the plan's caps (the week's +10 %, a day with the gym) may hold the next easy
@@ -810,7 +822,7 @@ object CoachActions {
                         if (repo.store.programNow()?.week?.days?.none { d -> d.sessions.any { it.kind == SessionKind.RUN_QUALITY } } != false) {
                             return no("В неделе нет тяжёлого бега: контрольный ставится на его день. Сначала добавь тяжёлую пробежку (set_week).")
                         }
-                        auto("Контрольный забег — в следующий тяжёлый день со свежими ногами (не раньше чем через две недели после прошлой попытки). Темп — по твоей нынешней форме, не по цели.") {
+                        auto("Контрольный забег в ближайший тяжёлый день, не раньше двух недель после прошлого. Темп по твоей форме сейчас.") {
                             val now = repo.store.runStateNow()
                             repo.store.setRunState(now.copy(testSoon = true, noTrialUntil = null))
                             repo.changed()
@@ -820,7 +832,7 @@ object CoachActions {
                     "skip" -> {
                         val until = today.plusWeeks(4)
                         if (!st.testSoon && st.noTrialUntil?.let { it >= until.toEpochDay() - 7 } == true) return no("Контрольный и так отложен до ${Ru.date(LocalDate.ofEpochDay(st.noTrialUntil!!))}.")
-                        auto("Контрольного не будет до ${Ru.date(until)}: в тяжёлые дни — обычные тренировки. Форму приложение оценивает по тому, как идут пробежки.") {
+                        auto("Контрольного не будет до ${Ru.date(until)}. В тяжёлые дни обычные тренировки.") {
                             val now = repo.store.runStateNow()
                             repo.store.setRunState(now.copy(testSoon = false, noTrialUntil = until.toEpochDay()))
                             repo.changed()
@@ -845,8 +857,7 @@ object CoachActions {
                 val a1 = forma.core.run.PaceTable.forVdot(to)
                 val text = (if (up) "Темпы бега быстрее" else "Темпы бега спокойнее") +
                     ": лёгкий ${Ru.pace(a0.easy.fast.toDouble())}–${Ru.pace(a0.easy.slow.toDouble())} → ${Ru.pace(a1.easy.fast.toDouble())}–${Ru.pace(a1.easy.slow.toDouble())} /км, " +
-                    "темповый ${Ru.pace(a0.threshold.toDouble())} → ${Ru.pace(a1.threshold.toDouble())} /км. Так же сдвинутся интервалы и отрезки. " +
-                    "Дальше темпы сами подстраиваются по тому, как идут пробежки."
+                    "темповый ${Ru.pace(a0.threshold.toDouble())} → ${Ru.pace(a1.threshold.toDouble())} /км. Так же сдвинутся интервалы и отрезки."
                 either(!up, text) {
                     val now = forma.core.run.RunPlan.estimated(repo.runStateToGo(goal), goal)
                     // Easier: the race-pace reps too, by the same steps (each about 2.5 % on the pace held in them) — those
@@ -890,7 +901,7 @@ object CoachActions {
                 val next = cur + if (up) 1 else -1
                 if (next < 0) return no("Это и так первая ступень. Если тяжело — сделай темпы спокойнее (set_run_pace easier)" + (if (kind == "tempo") " или короче отрезки (set_tempo)." else "."))
                 if (next >= size) return no("Это и так последняя ступень.")
-                either(!up, "«${title(cur)}» → «${title(next)}». Дальше ступени снова меняются по тому, как идут пробежки.") {
+                either(!up, "«${title(cur)}» → «${title(next)}». Дальше план меняет их сам.") {
                     val now = repo.store.runStateNow()
                     repo.store.setRunState(
                         when (kind) {
@@ -970,16 +981,16 @@ object CoachActions {
                         val m = if (a.str("when") == "this") monday else monday.plusWeeks(1)
                         if (lighter(program, m)) return no((if (m == monday) "Эта неделя" else "Следующая неделя") + " и так лёгкая.")
                         val p = ProgramGenerator.lighterWeekAt(program, m)
-                        Triple(p, "Лёгкая неделя — ${week(m)}: в зале вдвое меньше подходов и вес на 10 % легче, бег короче." + (
-                            if (!blocks) "" else " Потом начнётся новый блок" + (nextLighter(p, m.plusWeeks(1))?.let { ", следующая лёгкая — ${week(it)}." } ?: ".")
+                        Triple(p, "Лёгкая неделя ${week(m)}. В зале вдвое меньше подходов и вес на 10\u00A0% легче, бег короче." + (
+                            if (!blocks) "" else " Потом начнётся новый цикл" + (nextLighter(p, m.plusWeeks(1))?.let { ", следующая лёгкая ${week(it)}." } ?: ".")
                             ), m)
                     }
                     "skip" -> {
                         if (!lighter(program, monday)) return no("Эта неделя и так не лёгкая" + (nextLighter(program, monday)?.let { ": лёгкая по плану — ${week(it)}." } ?: "."))
                         // The block starts again with this week: the lighter week comes at its end.
                         val p = program.copy(startEpochDay = monday.toEpochDay())
-                        Triple(p, "Эта неделя — обычная, без разгрузки." + (
-                            if (!blocks) "" else " Блок начинается заново" + (nextLighter(p, monday)?.let { ": лёгкая неделя — ${week(it)}." } ?: ".")
+                        Triple(p, "Эта неделя обычная." + (
+                            if (!blocks) "" else " Цикл начинается заново" + (nextLighter(p, monday)?.let { ", лёгкая неделя ${week(it)}." } ?: ".")
                             ), null)
                     }
                     else -> return no("Не сказано: this, next или skip.")
@@ -1122,7 +1133,7 @@ object CoachActions {
                 val goal = profile?.runGoal
                 val program = repo.store.programNow() ?: return no("Нет плана.")
                 val st = forma.core.run.RunPlan.current(repo.store.runStateNow(), goal, today.toEpochDay())
-                if (!st.canRunContinuously) return no("Пока бег чередуется с ходьбой: пробежки ведёт лестница приложения.")
+                if (!st.canRunContinuously) return no("Пока бег чередуется с ходьбой, пробежки ставит план.")
                 if (repo.paused(s, today)) return no("Сейчас пауза в плане.")
                 if (s.feelOn(today) == forma.app.data.Feel.SICK) return no("Сегодня отмечено «Болею»: бегать не нужно.")
                 if (repo.db.workouts().allDone().any { it.kind == Kind.RUN && it.epochDay == today.toEpochDay() }) return no("Сегодня пробежка уже сделана.")
@@ -1150,7 +1161,7 @@ object CoachActions {
                     fun hardOn(d: LocalDate) = program.on(d, s.daySwaps).any { it.kind == SessionKind.RUN_QUALITY } && repo.easedUntil(s, d) == null && !repo.paused(s, d)
                     val doneHard = repo.db.workouts().allDone().any { w -> w.kind == Kind.RUN && w.epochDay == today.toEpochDay() - 1 && (w.rpe ?: 0) >= 7 }
                     if (!own && (hardOn(today.plusDays(1)) || hardOn(today.minusDays(1)) || doneHard)) {
-                        return no("Рядом (вчера или завтра) уже стоит тяжёлый бег: два тяжёлых дня подряд не ставим. Могу поставить лёгкую пробежку (pace easy) или эту — в день тяжёлого бега по плану.")
+                        return no("Вчера или завтра тяжёлый бег, два подряд не ставим. Могу поставить лёгкую пробежку (pace easy) или эту в день тяжёлого бега по плану.")
                     }
                 } else {
                     val cap = ProgramGenerator.runCaps(program, goal?.middleDistance == true).easyMax
@@ -1180,7 +1191,7 @@ object CoachActions {
                     (if (warmUsed > 0 || coolUsed > 0) " (разминка $warmUsed мин, заминка $coolUsed мин" + (if (use.reps > 1 && rest > 0) ", отдых ${Ru.clock(rest)}" else "") + ")" else "") +
                     ", ${pace.ru}" + (paceText?.let { ": $it" } ?: "") + ". " +
                     (if (use != spec && capText != null) "$capText, поэтому она короче. " else "") +
-                    (instead?.let { "Вместо «$it» по плану. " } ?: "Вне плана. ") + "Шаги плана она не двигает. На экране «Сегодня» — «Начать»."
+                    (instead?.let { "Вместо «$it» по плану. " } ?: "Вне плана. ") + "План от неё не сдвинется, начать можно на «Сегодня»."
                 either(!hard, text) {
                     val old = repo.store.settingsNow().coachRun
                     val run = CoachRun(today.toEpochDay(), w)
@@ -1194,7 +1205,7 @@ object CoachActions {
                 val min = a["minutes"]?.let { a.int("minutes") ?: return no("Минуты — целое число.") }
                 val program = repo.store.programNow() ?: return no("Нет плана.")
                 val st = repo.store.runStateNow()
-                if (!st.canRunContinuously) return no("Пока бег чередуется с ходьбой: пробежки ведёт лестница приложения.")
+                if (!st.canRunContinuously) return no("Пока бег чередуется с ходьбой, пробежки ставит план.")
                 if (repo.paused(s, today)) return no("Сейчас пауза в плане.")
                 if (s.feelOn(today) == forma.app.data.Feel.SICK) return no("Сегодня отмечено «Болею»: бегать не нужно.")
                 if (program.on(today, s.daySwaps).any { it.isRun }) return no("Сегодня по плану уже есть пробежка — она на экране «Сегодня».")
@@ -1220,12 +1231,12 @@ object CoachActions {
             LONG -> {
                 val w = a.int("weeks")?.takeIf { it in 0..MAX_WEEKS } ?: return no("Срок — от 0 до $MAX_WEEKS недель.")
                 val program = repo.store.programNow() ?: return no("Нет плана.")
-                if (!repo.store.runStateNow().canRunContinuously) return no("Пока бег чередуется с ходьбой: длину ведёт лестница приложения.")
+                if (!repo.store.runStateNow().canRunContinuously) return no("Пока бег чередуется с ходьбой, длину ставит план.")
                 if (program.week.days.any { d -> d.sessions.any { it.kind == SessionKind.RUN_LONG } }) return no("Длинный бег в плане уже есть.")
                 if (program.week.days.none { d -> d.sessions.any { it.kind == SessionKind.RUN_EASY } }) return no("В неделе нет лёгкого бега.")
                 if (w == 0 && s.coachLong == null) return no("Длинного бега от тренера и так нет.")
                 val until = today.plusWeeks(w.toLong()).minusDays(1)
-                auto(if (w == 0) "Длинный лёгкий бег от тренера отменён." else "Последний лёгкий бег недели — длинный, на ${weeks(w)}, до ${Ru.date(until)}. В день с залом — до 45 мин.") {
+                auto(if (w == 0) "Длинный лёгкий бег от тренера отменён." else "Последний лёгкий бег недели станет длинным на ${weeks(w)}, до ${Ru.date(until)}. В день с залом до 45\u00A0мин.") {
                     val old = repo.store.settingsNow().coachLong
                     val term = if (w == 0) null else CoachTerm(1, until.toEpochDay())
                     repo.updateSettings { it.copy(coachLong = term) }
@@ -1307,7 +1318,7 @@ object CoachActions {
                 } else if (stat != null) {
                     // A first weight in this range: as heavy as the estimate allows with the plan's reserve, not to failure.
                     val max = OneRm.loadFor(stat.e1rm, p.tuned.repMin, p.tuned.rir) * 1.05
-                    if (next > max) return no("Выше, чем позволяет расчётный максимум (${Ru.kg(stat.e1rm)} кг) с запасом ${p.tuned.rir}.")
+                    if (next > max) return no("Слишком тяжело, на один раз сейчас ≈ ${Ru.kg(stat.e1rm)} кг.")
                 } else {
                     // Never done: the first session finds the weight (warm-up sets up to it). A told "I used to lift 150" is
                     // no number to start at: past half again the app's own guess, the session finds it.
@@ -1316,7 +1327,7 @@ object CoachActions {
                     val own = profile?.let { repo.startFactor(it, trained) } ?: 1.0
                     val hint = profile?.let { Progression.startHint(ex, it.bodyWeightKg, it.sex == Sex.FEMALE, trained * own) } ?: 0.0
                     val most = max(hint * 1.5, hint + 2 * ex.stepAt(max(hint, 1.0)))
-                    if (w > most + 1e-6) return no("«${ex.name}» ещё не делал: первая тренировка сама подберёт вес разминочными подходами. Сейчас поставить можно до ${Ru.kg(down(most, ex.stepAt(most)))} кг.")
+                    if (w > most + 1e-6) return no("«${ex.name}» ещё не было, вес подберёт первая тренировка. Сейчас можно поставить до ${Ru.kg(down(most, ex.stepAt(most)))} кг.")
                 }
                 // A heavier weight must be within reach, as the engine judges its own jumps: the estimate gives at least the
                 // range's bottom less one rep with the plan's reserve. "Цель 4 повтора" at a weight the estimate gives 1 for
@@ -1324,9 +1335,9 @@ object CoachActions {
                 if (stat != null && (old == null || w > old)) {
                     val can = OneRm.rtfAt(stat.e1rm, next) - p.tuned.rir
                     if (can < p.tuned.repMin - 1) return no(
-                        "На ${Ru.kg(w)} кг по расчётному максимуму (${Ru.kg(stat.e1rm)} кг) выйдет меньше ${p.tuned.repMin - 1} " +
-                            "${Ru.plural(p.tuned.repMin - 1, "повтора", "повторов", "повторов")} с запасом ${p.tuned.rir}. Максимум растёт от сделанных подходов: " +
-                            "добери повторы на нынешнем весе, и приложение прибавит само.",
+                        "С ${Ru.kg(w)} кг выйдет меньше ${p.tuned.repMin - 1} " +
+                            "${Ru.plural(p.tuned.repMin - 1, "повтора", "повторов", "повторов")}, на один раз сейчас ≈ ${Ru.kg(stat.e1rm)} кг. " +
+                            "Добери повторы на нынешнем весе, и приложение прибавит само.",
                     )
                 }
                 // Never below what the engine itself allows: 85 % of what the best of the last 8 weeks supports — a first
@@ -1405,7 +1416,7 @@ object CoachActions {
                         val goal = repo.store.profileNow()?.liftGoal?.takeIf { it.exerciseId == p.exerciseId }
                         // Said when no heavy work of the goal's lift is left: its lighter day moving to more reps is not.
                         val lowest = all.filter { it.exerciseId == p.exerciseId }.minOfOrNull { x -> if (found.any { it.key == x.key }) lo else x.tuned.repMin } ?: lo
-                        text = withRisk("«${name(p.exerciseId)}»: повторы ${cur.repMin}–${cur.repMax} → $lo–$hi. Вес в новом диапазоне приложение посчитает по расчётному максимуму.",
+                        text = withRisk("«${name(p.exerciseId)}»: повторы ${cur.repMin}–${cur.repMax} → $lo–$hi. Вес под них приложение посчитает само.",
                             goal?.let { GoalRisk.liftReps(it, name(p.exerciseId), lowest) })
                         tune = { x -> Triple(x.tuned.sets, lo to hi, x.tuned.restSec) }
                     }
@@ -1585,8 +1596,8 @@ object CoachActions {
                 val will = aim?.let { ProgramGenerator.planAim(it, goal.middleDistance) }
                 val shift = when {
                     was == null || will == null || was.run == will.run -> ""
-                    will.run == RunFocus.SPEED -> " Забег до 3 км: бег станет скоростным — вместо длинного бега второй интенсивный, лёгкий бег до ${ProgramGenerator.caps(will).easyMax} мин."
-                    else -> " Забег длиннее 3 км: вернётся длинный бег (до ${ProgramGenerator.caps(will).longMax} мин), интенсивных станет меньше."
+                    will.run == RunFocus.SPEED -> " Вместо длинного бега будет второй тяжёлый, лёгкий бег до ${ProgramGenerator.caps(will).easyMax} мин."
+                    else -> " Вернётся длинный бег до ${ProgramGenerator.caps(will).longMax} мин, тяжёлых станет меньше."
                 }
                 // A week without running (or one run for a middle distance) does not train the goal: said, not promised.
                 val runs = repo.store.programNow()?.week?.days?.count { d -> d.sessions.any { it.isRun } } ?: 0
@@ -1790,7 +1801,7 @@ object CoachActions {
                     // In the goal's own reps: «100 на 5» done is followed by a weight for 5, not a one-rep max.
                     val higher = floor(OneRm.loadFor(done * 1.05, reps) / ex.step) * ex.step
                     val each = if (reps > 1) " на $reps ${Ru.plural(reps, "раз", "раза", "раз")}" else ""
-                    return no("По последним подходам максимум ≈ ${Ru.kg(floor(done / ex.step) * ex.step)} кг на один раз — эта цель уже по силам. Поставь выше, например ${Ru.kg(higher)} кг$each.")
+                    return no("На один раз сейчас уже ≈ ${Ru.kg(floor(done / ex.step) * ex.step)} кг, эта цель по силам. Поставь выше, например ${Ru.kg(higher)} кг$each.")
                 }
                 val proposal = if (plan) GymGoals.propose(all, program, profile.experience, exId) else null
                 val words = GymGoals.words(repo, goal)
@@ -1832,7 +1843,7 @@ object CoachActions {
         }
         fun json(i: LiftItem) = AppJson.encodeToJsonElement(LiftItem.serializer(), i)
         fun goalRisk(i: LiftItem) = goal?.takeIf { it.exerciseId == i.exerciseId }?.let {
-            "«${i.name}» — упражнение цели в зале (${Ru.kg(it.kg)} кг): без его подходов сегодня к ней на тренировку дальше. Если болит — правильно убрать; если просто нет времени — лучше убрать другое."
+            "На «${i.name}» стоит цель ${Ru.kg(it.kg)} кг. Если болит, убирай. Если не хватает времени, лучше убери другое."
         }
         return when (call.name) {
             NOW_ADD -> {

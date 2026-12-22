@@ -28,6 +28,7 @@ import forma.app.ui.components.StatTile
 import forma.app.ui.components.FCard
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.PrimaryButton
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.TopBar
 import forma.app.ui.components.TrendChart
@@ -57,7 +58,7 @@ fun BodyScreen() {
         NumberField(value, { value = it; saved = false }, "Сегодня", "кг", placeholder = list.lastOrNull()?.kg?.let { Ru.kg(it) } ?: "70")
         val kg = parseNum(value)?.takeIf { it in 30.0..250.0 }
         // Not believable: said in red, and the button waits. Not while the first digits are typed («7» of 74).
-        if (kg == null && (value.length >= 3 || (parseNum(value) ?: 0.0) > 250)) BadHint("Вес — от 30 до 250\u00A0кг, например 72,5.")
+        if (kg == null && (value.length >= 3 || (parseNum(value) ?: 0.0) > 250)) BadHint("Вес от 30 до 250\u00A0кг, например 72,5.")
         if (saved) Text("Записано.", style = T.secondary(13.sp).copy(color = F.c.good))
         PrimaryButton("Записать", {
             if (kg != null) scope.launch { repo.logBodyWeight(kg); saved = true }
@@ -78,8 +79,7 @@ fun BodyScreen() {
         }
         Estimates(list.lastOrNull()?.kg)
         if (list.isNotEmpty()) {
-            SectionLabel("Записи")
-            FCard(gap = 0.dp) {
+            Section("Записи", gap = 0.dp) {
                 list.reversed().take(20).forEachIndexed { i, b ->
                     if (i > 0) Hairline()
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
@@ -102,12 +102,11 @@ private fun Estimates(latestKg: Double?) {
     val kg = latestKg ?: p.bodyWeightKg
     val training by produceState(0.0, kg) { value = repo.trainingKcalPerWeek(kg) }
     var askHeight by remember { mutableStateOf(false) }
-    SectionLabel("Расчёты")
-    FCard(gap = 10.dp) {
+    Section("Расчёты", gap = 10.dp) {
         val h = p.heightCm
         if (h == null) {
             Text("Нужен рост, чтобы посчитать ИМТ и калории.", style = T.secondary(14.sp))
-            GhostButton("Указать рост", { askHeight = true }, Modifier.fillMaxWidth())
+            GhostButton("Добавить рост", { askHeight = true }, Modifier.fillMaxWidth())
         } else {
             val bmi = Body.bmi(kg, h)
             val bmr = Body.bmr(kg, h, p.age(LocalDate.now().year), p.sex)
@@ -123,10 +122,10 @@ private fun Estimates(latestKg: Double?) {
                 "На тренировки за последний месяц уходило ≈$perWeek\u00A0ккал в неделю.".takeIf { perWeek > 0 },
                 "ИМТ не отличает мышцы от жира.".takeIf { bmi >= 25 },
             )
-            if (notes.isNotEmpty()) Text(notes.joinToString(" "), style = T.secondary(12.sp))
+            if (notes.isNotEmpty()) Text(notes.joinToString(" "), style = T.secondary(14.sp))
         }
         val protein = Body.protein(kg, p.aim.lift)
-        Text("Белок: ${protein.start.roundToInt()}–${protein.endInclusive.roundToInt()} г в день", style = T.body(15.sp, FontWeight.Bold))
+        Text("Белка нужно ${protein.start.roundToInt()}–${protein.endInclusive.roundToInt()}\u00A0г в день.", style = T.body(15.sp))
     }
     if (askHeight) HeightDialog(onDismiss = { askHeight = false }) { cm ->
         askHeight = false
@@ -151,7 +150,7 @@ private fun HeightDialog(onDismiss: () -> Unit, onSave: (Int) -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 NumberField(typed, { typed = it.filter(Char::isDigit) }, "Рост", "см", keyboard = KeyboardType.Number, placeholder = "178")
-                if (cm == null && typed.length >= 3) BadHint("Рост — от 120 до 230\u00A0см.")
+                if (cm == null && typed.length >= 3) BadHint("Рост от 120 до 230\u00A0см.")
             }
         },
         confirmButton = {

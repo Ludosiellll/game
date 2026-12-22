@@ -29,8 +29,10 @@ class RirScaleTest {
     @Test fun whoStopsShortByChoiceLeavesNoPair() {
         // Seven of eight every set "with 3 to spare": never reached the target, a choice, not running out.
         assertNull(RirScale.pairOf(listOf(DoneSet(80.0, 7, 3), DoneSet(80.0, 7, 3), DoneSet(80.0, 7, 3)), 8))
-        // Short after the target was reached is running out, however it was rated.
-        assertEquals(RirScale.Pair(8, 3, 6, 1), RirScale.pairOf(listOf(DoneSet(80.0, 8, 3), DoneSet(80.0, 6, 2)), 8))
+        // Short after the target was reached, with the missing reps said to be left: the stop rule followed, no evidence.
+        assertNull(RirScale.pairOf(listOf(DoneSet(80.0, 8, 3), DoneSet(80.0, 6, 2)), 8))
+        // Short even with those: running out, at what was said to be there.
+        assertEquals(RirScale.Pair(8, 3, 6, 1), RirScale.pairOf(listOf(DoneSet(80.0, 8, 3), DoneSet(80.0, 5, 1)), 8))
         // A rep over the rating is noise.
         assertEquals(0, RirScale.bias(List(8) { RirScale.Pair(8, 2, 8, 1) }))
         // Another weight says nothing about this one.
@@ -44,8 +46,8 @@ class RirScaleTest {
      */
     @Test fun aSetRatedToFailureIsNoEvidenceOfOverRating() {
         assertNull(RirScale.pairOf(listOf(DoneSet(30.0, 10, 0), DoneSet(30.0, 6, 1)), 10))
-        // A rated set before it still pairs with the set that ran out.
-        assertEquals(RirScale.Pair(10, 2, 6, 2), RirScale.pairOf(listOf(DoneSet(30.0, 10, 2), DoneSet(30.0, 10, 0), DoneSet(30.0, 6, 1)), 10))
+        // Nor does a rated set before it pair with what came after that failure.
+        assertNull(RirScale.pairOf(listOf(DoneSet(30.0, 10, 2), DoneSet(30.0, 10, 0), DoneSet(30.0, 6, 1)), 10))
         // His real pairs up to 22.11 (pull-ups 7 at 0 then 6; 11 and 10 at «ещё 2» then 10 and 9; 10 at 0 then 6): no
         // correction comes of them.
         val his = listOfNotNull(

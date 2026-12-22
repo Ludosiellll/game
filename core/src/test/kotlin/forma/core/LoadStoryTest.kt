@@ -45,7 +45,7 @@ class LoadStoryTest {
         // Days without training after it, and it ended.
         assertNotNull(dip.recovered)
         assertTrue(dip.restDays > 0)
-        assertTrue(LoadExplain.dip(dip).contains("нужен был отдых"))
+        assertTrue(LoadExplain.dip(dip).contains("Вернулась к"))
     }
 
     @Test fun stillDownIsSaidAsNow() {

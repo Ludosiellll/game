@@ -40,10 +40,12 @@ import forma.app.ui.Screen
 import forma.app.ui.components.FitTitle
 import forma.app.ui.components.BarChart
 import forma.app.ui.components.FCard
+import forma.app.ui.components.Fold
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.LineChart
 import forma.app.ui.components.RangeBar
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.Tone
 import forma.app.ui.components.TrendChart
@@ -112,7 +114,7 @@ fun ProgressScreen(initialTab: Int = 0) {
         Column(Modifier.bringIntoViewRequester(requesters[2]), verticalArrangement = Arrangement.spacedBy(12.dp)) { LoadSection(today) }
         MusclesSection(today)
         // Not progress: the export sits a tap away at the bottom.
-        if (workouts.isNotEmpty()) { Hairline(); More("Выгрузить тренировки в файл") { ReportCard() } }
+        if (workouts.isNotEmpty()) More("Выгрузить тренировки в файл") { ReportCard(titled = false) }
     }
 }
 
@@ -126,16 +128,9 @@ private fun Answer(about: String, answer: String, line: String? = null, color: a
     line?.let { Text(it, style = T.body(15.sp).copy(color = F.c.text2)) }
 }
 
-/** «Подробнее ›» that opens what follows it in place. */
+/** What opens in place under its line: the app's one [Fold]. */
 @Composable
-private fun More(label: String = "Подробнее", open: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    var shown by rememberSaveable { mutableStateOf(open) }
-    Text(
-        if (shown) "Скрыть" else "$label ›", style = T.body(15.sp, FontWeight.SemiBold).copy(color = F.c.accent),
-        modifier = Modifier.clickable(onClickLabel = if (shown) "Скрыть" else label) { shown = !shown }.padding(vertical = 6.dp),
-    )
-    if (shown) Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-}
+private fun More(label: String, content: @Composable ColumnScope.() -> Unit) = Fold(label, gap = 12.dp, content = content)
 
 /** What needs doing, said once at the top, only when it is so. */
 @Composable
@@ -146,7 +141,7 @@ private fun Alerts(today: LocalDate) {
     val story by remember(today) { repo.loadStory(today) }.collectAsState(initial = null)
     val hard = program?.week?.days?.any { d -> d.sessions.any { it.kind == forma.core.plan.SessionKind.RUN_QUALITY } } != false
     val lines = listOfNotNull(
-        "В неделе нет тяжёлых пробежек. К забегу так не подготовиться: добавь день в «Плане».".takeIf { profile?.runGoal != null && !hard },
+        "Для цели по бегу нужна тяжёлая пробежка в неделю. Добавь день бега в «Цель, дни и данные».".takeIf { profile?.runGoal != null && !hard },
         // Only a week above both the usual week and the plan's full week, said as what happened (research spike-label,
         // Denis's decision of 25 November: this line met his first full week by plan after a lighter and a thin one).
         story?.let { LoadExplain.alert(it) },
@@ -167,7 +162,7 @@ private fun SetsRow(name: String, value: String, change: String?, note: String? 
     ) {
         Column(Modifier.weight(1f)) {
             Text(name, style = T.body(15.sp))
-            note?.let { Text(it, style = T.secondary(12.sp)) }
+            note?.let { Text(it, style = T.secondary(13.sp)) }
         }
         NumText(value, style = T.number(16.sp))
         if (change != null) Text(change, style = T.secondary(13.sp), maxLines = 1, softWrap = false, modifier = Modifier.width(84.dp).padding(start = 10.dp))
@@ -229,17 +224,13 @@ private fun StrengthSection(today: LocalDate, from: Long) {
     val bias by produceState(0, rows) { value = repo.rirBias() }
     if (bias > 0) Text("Ты обычно называешь запас на $bias больше, чем есть. Веса подбираются с учётом этого.", style = T.secondary(13.sp))
     if (profile?.liftGoal != null) GymGoalCard()
-    else Text(
-        "Поставить цель в зале ›", style = T.body(15.sp, FontWeight.SemiBold).copy(color = F.c.accent),
-        modifier = Modifier.clickable(onClickLabel = "Поставить цель в зале") { nav.push(Screen.GymGoal) }.padding(vertical = 6.dp),
-    )
+    else Column { Hairline(); forma.app.ui.components.ListRow("Поставить цель в зале") { nav.push(Screen.GymGoal) } }
     val outgrew by produceState(false, rows) { value = repo.outgrewNovice() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (outgrew) FCard(gap = 6.dp) {
         Text("Ты уже не новичок", style = T.title(18.sp))
         Text(
-            "Основные упражнения перестали расти от тренировки к тренировке. Дальше лучше план среднего уровня: циклы по " +
-                "несколько недель, последняя неделя в цикле лёгкая.",
+            "Веса больше не растут каждую тренировку. На среднем уровне план идёт циклами по несколько недель, последняя в цикле лёгкая.",
             style = T.body(14.sp),
         )
         GhostButton("Перейти на средний уровень", { scope.launch { repo.setExperience(forma.core.model.Experience.INTERMEDIATE) } }, Modifier.fillMaxWidth())
@@ -514,19 +505,14 @@ private fun LoadDetails(today: LocalDate) {
             else Metric3("Свежесть", "—", F.c.text3, Modifier.weight(1f))
         }
         // The three words explained a tap away: on the screen they were three long paragraphs.
-        var explain by rememberSaveable { mutableStateOf(false) }
-        Text(
-            if (explain) "Скрыть объяснения" else "Что значат эти числа ›", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.accent),
-            modifier = Modifier.clickable(onClickLabel = if (explain) "Скрыть" else "Показать объяснения") { explain = !explain }.padding(vertical = 4.dp),
-        )
-        if (explain) {
+        Fold("Что значат эти числа") {
             Explained("Тренированность", LoadExplain.fitness(st))
             Explained("Усталость", LoadExplain.fatigue(st))
             Explained("Свежесть", LoadExplain.freshness(st))
         }
     }
     if (st.history) {
-        Text("Свежесть и линия отдыха", style = T.secondary(14.sp))
+        Text("Свежесть по дням", style = T.secondary(14.sp))
         FCard(gap = 6.dp) {
             // From two weeks after the first session: before that freshness is not yet a number to read.
             val from = loads.filter { it.value > 0 }.keys.minOrNull()?.plusDays(14)
@@ -549,7 +535,7 @@ private fun LoadDetails(today: LocalDate) {
     val cur = st.weeks.lastOrNull()
     if (cur != null) Text("Нагрузка по неделям", style = T.secondary(14.sp))
     if (cur != null) FCard(gap = 6.dp) {
-        LoadExplain.usual(st)?.let { Text(it, style = T.secondary(12.sp)) }
+        LoadExplain.usual(st)?.let { Text(it, style = T.secondary(13.sp)) }
         // The last three weeks; the rest a tap away.
         var allWeeks by rememberSaveable { mutableStateOf(false) }
         val shownWeeks = st.weeks.reversed().let { if (allWeeks) it else it.take(3) }
@@ -570,19 +556,16 @@ private fun LoadDetails(today: LocalDate) {
                         ),
                     )
                 }
-                Text(LoadExplain.week(w), style = T.secondary(12.sp))
-                LoadExplain.levelNote(w)?.let { Text(it, style = T.secondary(12.sp)) }
+                Text(LoadExplain.week(w), style = T.secondary(13.sp))
+                LoadExplain.levelNote(w)?.let { Text(it, style = T.secondary(13.sp)) }
             }
         }
-        if (st.weeks.size > 3) Text(
-            if (allWeeks) "Скрыть" else "Все недели ›", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.accent),
-            modifier = Modifier.clickable(onClickLabel = if (allWeeks) "Скрыть недели" else "Показать все недели") { allWeeks = !allWeeks }.padding(vertical = 4.dp),
-        )
+        if (st.weeks.size > 3) {
+            Hairline()
+            forma.app.ui.components.FoldRow("Все недели", allWeeks) { allWeeks = !allWeeks }
+        }
     }
-    FCard(gap = 4.dp) {
-        Text("Откуда числа", style = T.secondary(13.sp))
-        Text(LoadExplain.UNITS, style = T.body(13.sp))
-    }
+    Fold("Откуда эти числа") { Text(LoadExplain.UNITS, style = T.body(14.sp)) }
 }
 
 /**
@@ -671,7 +654,7 @@ private fun FinishAnswer(meters: Int?, st: forma.core.run.RunState?, runs: List<
     val goal = "Пробежать ${goalDistance(meters)}"
     when {
         best != null && best >= meters -> Answer(
-            "Бег", goal, "Цель взята: самая длинная пробежка ${goalDistance(best.roundToInt())}. Теперь можно поставить время в профиле, и план пойдёт к нему.",
+            "Бег", goal, "Цель взята: самая длинная пробежка ${goalDistance(best.roundToInt())}. Теперь можно поставить время в «Цель, дни и данные», и план пойдёт к нему.",
             color = F.c.good,
         )
         walking -> Answer("Бег", goal, "Сейчас бег с ходьбой, неделя $week из 9. $end")
@@ -692,8 +675,7 @@ internal fun setsText(v: Double): String = if (v % 1.0 == 0.0) v.roundToInt().to
 @Composable
 fun MuscleWeek(sets: Map<Muscle, Double>, ranges: Map<Muscle, Pair<Int, Int>>, title: String = "Мышцы за неделю", note: String? = null) {
     fun band(m: Muscle) = ranges[m] ?: (0 to 12)
-    SectionLabel(title)
-    FCard(gap = 10.dp) {
+    Section(title, gap = 10.dp) {
         forma.app.ui.components.BodyMap(
             sets.mapValues { (m, v) -> (v / band(m).second.coerceAtLeast(1)).toFloat() }, Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             description = "Нагрузка на мышцы: " + sets.entries.sortedByDescending { it.value }.filter { it.value > 0 }.joinToString(", ") { "${it.key.ru} ${setsText(it.value)}" },
@@ -709,7 +691,7 @@ fun MuscleWeek(sets: Map<Muscle, Double>, ranges: Map<Muscle, Pair<Int, Int>>, t
         Text(
             note ?: ("Подходы за 7 дней. Полоса у каждой мышцы показывает, сколько в неделю хорошо для твоей цели. " +
                 "Если мышца в упражнении только помогает, подход идёт за половину."),
-            style = T.secondary(12.sp),
+            style = T.secondary(13.sp),
         )
     }
 }
@@ -729,7 +711,7 @@ private fun Metric3(label: String, value: String, color: androidx.compose.ui.gra
         NumText(value, style = T.number(24.sp).copy(color = color))
         // «Тренированность» in a third of a narrow phone: smaller, never broken in the middle of the word.
         androidx.compose.foundation.text.BasicText(
-            label, style = T.secondary(12.sp), maxLines = 1,
+            label, style = T.secondary(13.sp), maxLines = 1,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
         )
     }

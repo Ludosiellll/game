@@ -79,7 +79,7 @@ object RunHow {
                 val first = work.firstOrNull()
                 when {
                     w.testMeters == null -> "12 минут как можно дальше, ровно, без рывка в начале"
-                    first?.lapSec != null -> "В полную силу, но ровно: первые круги по ${Ru.lap(first.lapSec!!)}, со второй половины — быстрее, если есть силы"
+                    first?.lapSec != null -> "В полную силу, но ровно. Первые круги по ${Ru.lap(first.lapSec!!)}, со второй половины быстрее, если есть силы"
                     else -> "В полную силу, но ровно: первая половина по ${first?.pace?.let { Ru.pace((it.fast + it.slow) / 2.0) } ?: "–"} на км"
                 }
             }

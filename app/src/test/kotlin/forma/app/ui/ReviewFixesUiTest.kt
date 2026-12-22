@@ -16,7 +16,10 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -123,7 +126,7 @@ class ReviewFixesUiTest {
         settle()
         val now = runBlocking { repo.planOf(repo.db.workouts().get(id)!!)!!.items.first { it.position == first.position } }
         val expected = "Начни с ${Texts.weight(Catalog[target], now.prescription.weight ?: now.prescription.startHint ?: 0.0)}"
-        assertTrue(texts("Начни с").any { expected in it }, texts("Начни с").toString())
+        assertTrue(texts("Начни с").any { expected in it.replace('\u00A0', ' ') }, texts("Начни с").toString())
     }
 
     @Test fun profileEditsSurviveRecreation() {
@@ -215,8 +218,10 @@ class ReviewFixesUiTest {
             }
         }
         val name = Catalog[t.slots.first().exerciseId].name
-        compose.waitUntil(10_000) { settle(); compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithText(name)[0].performScrollTo().performClick()
+        compose.waitUntil(10_000) { settle(); compose.onAllNodesWithTag("session:${t.title}").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("session:${t.title}").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText(name).performScrollTo().performClick()
         settle()
         compose.onAllNodesWithText("Сохранить")[0].performClick()
         settle()

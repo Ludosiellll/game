@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -177,6 +178,9 @@ fun CoachScreen(question: String? = null, workoutId: Long? = null) {
             ToolChip("Изменения", panel == Panel.CHANGES) { toggle(Panel.CHANGES) }
             ToolChip("Как работает", panel == Panel.ABOUT) { toggle(Panel.ABOUT) }
         }
+        // The talk goes under this line: without one it ran into the buttons as it scrolled.
+        Spacer(Modifier.height(8.dp))
+        forma.app.ui.components.Hairline()
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(), state = list,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -195,12 +199,12 @@ fun CoachScreen(question: String? = null, workoutId: Long? = null) {
     }
 }
 
-/** A small pill over the talk: a panel to open. */
+/** A small button over the talk: a panel to open; in the look's own shape, as every chip of the app. */
 @Composable
 private fun ToolChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
+    val shape = if (F.shape.pill) RoundedCornerShape(50) else RoundedCornerShape(F.shape.radiusSmall)
     Row(
-        Modifier.heightIn(min = 40.dp).clip(shape).background(if (selected) F.c.text else F.c.surface)
+        Modifier.heightIn(min = 44.dp).clip(shape).background(if (selected) F.c.text else F.c.surface)
             .border(1.dp, if (selected) F.c.text else F.c.line, shape)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -292,20 +296,20 @@ private fun ActCard(msgId: Long, index: Int, act: CoachChatAct, log: List<CoachL
                 CoachActState.PENDING -> "Предлагаю изменить"
                 CoachActState.DONE -> if (open) "Где это в приложении" else "Сделано"
                 CoachActState.UNDONE -> "Возвращено как было"
-                CoachActState.DECLINED -> "Не стал менять"
+                CoachActState.DECLINED -> "Отклонено"
                 CoachActState.REFUSED -> "Не получилось"
             },
             color = when (state) { CoachActState.DONE -> F.c.good; CoachActState.PENDING -> F.c.accent; else -> F.c.text3 },
         )
-        Text(act.text, style = T.body(15.sp, if (pending || done) FontWeight.SemiBold else FontWeight.Medium).copy(color = if (pending || done) F.c.text else F.c.text2))
-        act.why?.let { Text("Почему: $it", style = T.secondary(14.sp)) }
+        Text(forma.app.data.CoachActions.forPerson(act.text), style = T.body(15.sp, if (pending || done) FontWeight.SemiBold else FontWeight.Medium).copy(color = if (pending || done) F.c.text else F.c.text2))
+        forma.app.data.CoachActions.reason(act.why)?.let { Text("Почему: $it", style = T.secondary(14.sp)) }
         when (state) {
             CoachActState.PENDING -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton("Принять", {
                     run {
                         runCatching { CoachTalk.accept(repo, msgId, index) }
-                            .onSuccess { if (it?.state == CoachActState.PENDING) note = "С тех пор данные изменились — проверь и нажми «Принять» ещё раз." }
-                            .onFailure { note = "Не получилось — попробуй ещё раз." }
+                            .onSuccess { if (it?.state == CoachActState.PENDING) note = "С тех пор данные изменились. Проверь и нажми «Принять» ещё раз." }
+                            .onFailure { note = "Не получилось. Попробуй ещё раз." }
                     }
                 }, Modifier.weight(1f), enabled = !working)
                 // As tall as «Принять» beside it.
@@ -315,7 +319,7 @@ private fun ActCard(msgId: Long, index: Int, act: CoachChatAct, log: List<CoachL
                 val nav = forma.app.ui.LocalNav.current
                 PrimaryButton("Открыть", { openScreen(nav, (act.call.args["screen"] as? kotlinx.serialization.json.JsonPrimitive)?.content) }, Modifier.fillMaxWidth())
             } else if (log.firstOrNull { it.id == act.logId }?.undo != null) GhostButton("Вернуть как было", {
-                run { if (runCatching { CoachTalk.undo(repo, msgId, index) }.getOrDefault(false) != true) note = "Уже не вернуть: после этого всё изменилось." }
+                run { if (runCatching { CoachTalk.undo(repo, msgId, index) }.getOrDefault(false) != true) note = "Уже не вернуть, план с тех пор изменился." }
             }, Modifier.fillMaxWidth())
             else -> Unit
         }
@@ -332,7 +336,7 @@ private fun PanelCard(p: Panel, notes: List<String>, log: List<CoachLogEntry>) {
         when (p) {
             Panel.MEMORY -> {
                 SectionLabel("Что тренер помнит")
-                if (notes.isEmpty()) Text("Пока ничего. Расскажи тренеру, что тебе нравится, что нет, какие гантели в зале — он запомнит.", style = T.secondary(14.sp))
+                if (notes.isEmpty()) Text("Пока ничего. Напиши тренеру, что нравится, что нет и какие гантели в зале. Он запомнит.", style = T.secondary(14.sp))
                 notes.forEach { n ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(n, style = T.body(14.sp), modifier = Modifier.weight(1f))
@@ -342,7 +346,7 @@ private fun PanelCard(p: Panel, notes: List<String>, log: List<CoachLogEntry>) {
             }
             Panel.CHANGES -> {
                 SectionLabel("Что поменял тренер")
-                if (log.isEmpty()) Text("Пока ничего не менял.", style = T.secondary(14.sp))
+                if (log.isEmpty()) Text("Изменений пока нет.", style = T.secondary(14.sp))
                 var note by remember { mutableStateOf<String?>(null) }
                 var all by remember { mutableStateOf(false) }
                 val zone = java.time.ZoneId.systemDefault()
@@ -350,10 +354,10 @@ private fun PanelCard(p: Panel, notes: List<String>, log: List<CoachLogEntry>) {
                     val day = java.time.Instant.ofEpochMilli(e.at).atZone(zone).toLocalDate()
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("${Ru.date(day)} · ${e.text}", style = T.body(14.sp).copy(color = if (e.undone) F.c.text3 else F.c.text))
-                        e.why?.let { Text("Почему: $it", style = T.secondary(13.sp)) }
+                        forma.app.data.CoachActions.reason(e.why)?.let { Text("Почему: $it", style = T.secondary(13.sp)) }
                         if (e.undone) Text("Возвращено как было", style = T.secondary(13.sp))
                         else if (e.undo != null) GhostButton("Вернуть как было", {
-                            CoachTalk.launch { if (runCatching { CoachTalk.undoEntry(repo, e) }.getOrDefault(false) != true) note = "Уже не вернуть: после этого всё изменилось." }
+                            CoachTalk.launch { if (runCatching { CoachTalk.undoEntry(repo, e) }.getOrDefault(false) != true) note = "Уже не вернуть, план с тех пор изменился." }
                         })
                     }
                 }
@@ -368,12 +372,12 @@ private fun PanelCard(p: Panel, notes: List<String>, log: List<CoachLogEntry>) {
                 )
                 Text(
                     "Сам меняет: самочувствие на сегодня, длину лёгкого бега, шаг веса под твой зал, звук и оформление. " +
-                        "Их можно вернуть в «Изменения», пока тренировка не сдвинула то же самое.",
+                        "Вернуть можно в «Изменения».",
                     style = T.body(14.sp),
                 )
                 Text(
                     "Рабочий вес, упражнения, подходы, отдых, цель, стадион и паузу на неделю и больше меняет только после твоего «Принять». " +
-                        "Правила плана он не обходит. Чего не может, скажет прямо, покажет, где это сделать, и запишет пожелание.",
+                        "Если чего-то не может, скажет прямо.",
                     style = T.body(14.sp),
                 )
                 // Where the questions go: DeepSeek first for the two on its key (Google when it fails), Google for the rest.
@@ -473,7 +477,7 @@ fun CoachReviewCard(workoutId: Long, title: String, day: LocalDate) {
             busy -> Text("Тренер смотрит тренировку…", style = T.secondary(14.sp))
             used == false && tries == 0 -> {
                 Text("ИИ-тренер ($who) разберёт тренировку: что получилось, что нет и что сделать в следующий раз. " +
-                    "Для этого он получит сводку твоих тренировок — без имени и почты.", style = T.secondary(14.sp))
+                    "Для этого он получит сводку твоих тренировок без имени и почты.", style = T.secondary(14.sp))
                 GhostButton("Разобрать тренировку", { tries++ }, Modifier.fillMaxWidth())
             }
             error != null -> {

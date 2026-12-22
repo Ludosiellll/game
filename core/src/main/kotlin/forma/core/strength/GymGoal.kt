@@ -176,7 +176,7 @@ object GymGoal {
         val goal = "$name ${Ru.kg(g.kg)} кг$each" + if (g.reps > 1) " на ${g.reps} ${Ru.plural(g.reps, "раз", "раза", "раз")}" else ""
         val oneRep = if (g.reps > 1) " (это ≈ ${kg(p.target, step)} кг на один раз)" else ""
         val current = p.current ?: return "Цель — $goal$oneRep. Путь покажу после первой тренировки с этим упражнением."
-        if (p.verdict == Verdict.DONE) return "Цель $goal взята: по последним подходам максимум ≈ ${kg(current, step)} кг. Можно проверить на деле или поставить следующую."
+        if (p.verdict == Verdict.DONE) return "Цель $goal уже по силам, максимум сейчас ≈ ${kg(current, step)} кг. Проверь её или поставь следующую."
         val pct = String.format(java.util.Locale.ROOT, "%.1f", p.weekly * 100).replace('.', ',')
         val out = mutableListOf(
             "Цель — $goal$oneRep, сейчас максимум ≈ ${kg(current, step)} кг.",
@@ -187,11 +187,11 @@ object GymGoal {
         val needed = p.needed?.let { String.format(java.util.Locale.ROOT, "%.1f", it * 100).replace('.', ',') }
         when (p.verdict) {
             Verdict.ON_TRACK -> if (date != null) out += "К ${Ru.date(date)} успеваешь."
-            Verdict.AMBITIOUS -> out += if (date != null) "К ${Ru.date(date)} — только если всё пойдёт отлично: нужно ≈ +$needed % в неделю." else "Это надолго — держи ближнюю цель."
-            Verdict.UNLIKELY -> out += "К ${Ru.date(date!!)} вряд ли: нужно ≈ +$needed % в неделю, а реально к этому дню ≈ ${kg(p.byDate ?: current, step)} кг. Лучше сдвинуть дату или взять цель ближе."
+            Verdict.AMBITIOUS -> out += if (date != null) "К ${Ru.date(date)} получится, если прибавлять ≈ $needed\u00A0% в неделю." else "Это надолго, начни с ближней цели."
+            Verdict.UNLIKELY -> out += "К ${Ru.date(date!!)} вряд ли, реально к этому дню ≈ ${kg(p.byDate ?: current, step)} кг. Лучше сдвинь дату или возьми цель ближе."
             else -> {}
         }
-        if (p.stalled) out += "Последние недели без роста: проверь сон, еду и запас в подходах — или возьми лёгкую неделю."
+        if (p.stalled) out += "Последние недели без роста. Проверь сон и еду или возьми лёгкую неделю."
         p.nearer?.let { out += "Ближняя цель — ≈ ${kg(it, step)} кг через $NEAR_WEEKS недель." }
         return out.joinToString(" ")
     }

@@ -69,10 +69,10 @@ data class Look(val id: String, val name: String, val note: String, val palette:
 object Looks {
     /** А · Карбон: near-black, lime for the gym, cyan for running, monospaced instrument digits. */
     val carbon = Look(
-        "carbon", "Карбон", "Тёмный. Лайм — зал, бирюза — бег",
+        "carbon", "Карбон", "Тёмный. Зал лаймовый, бег бирюзовый",
         Palette(
             bg = Color(0xFF0B0D10), surface = Color(0xFF15181D), surface2 = Color(0xFF1E232A), line = Color(0xFF2A3039),
-            text = Color(0xFFF2F4F6), text2 = Color(0xFFA0A8B3), text3 = Color(0xFF6B7480),
+            text = Color(0xFFF2F4F6), text2 = Color(0xFFA0A8B3), text3 = Color(0xFF828B97),
             accent = Color(0xFFC6F135), onAccent = Color(0xFF0B0D10),
             strength = Color(0xFFC6F135), endurance = Color(0xFF3DD6F5), load = Color(0xFFFF8A3D), onData = Color(0xFF0B0D10),
             good = Color(0xFF5BE38C), warn = Color(0xFFFFC94D), bad = Color(0xFFFF5C5C), dark = true,
@@ -83,10 +83,10 @@ object Looks {
 
     /** Б · Свет: cool light, cobalt for the gym, vermilion for running, thin large numbers. */
     val light = Look(
-        "light", "Свет", "Светлый и спокойный. Кобальт — зал, оранжевый — бег",
+        "light", "Свет", "Светлый. Зал синий, бег оранжевый",
         Palette(
             bg = Color(0xFFF5F6F8), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEDEFF3), line = Color(0xFFE1E4EA),
-            text = Color(0xFF14161A), text2 = Color(0xFF5B6170), text3 = Color(0xFF8A90A0),
+            text = Color(0xFF14161A), text2 = Color(0xFF5B6170), text3 = Color(0xFF666C7B),
             accent = Color(0xFF2F5BEA), onAccent = Color(0xFFFFFFFF),
             strength = Color(0xFF2F5BEA), endurance = Color(0xFFE2582B), load = Color(0xFF9043A1), onData = Color(0xFFFFFFFF),
             good = Color(0xFF1E8E5A), warn = Color(0xFFB7791F), bad = Color(0xFFD23C3C), dark = false,
@@ -100,7 +100,7 @@ object Looks {
         "poster", "Афиша", "Спортивный плакат. Огромные узкие цифры, оранжевый",
         Palette(
             bg = Color(0xFFF2F2EE), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFE6E6E0), line = Color(0xFF0A0A0A),
-            text = Color(0xFF0A0A0A), text2 = Color(0xFF4A4A46), text3 = Color(0xFF7A7A74),
+            text = Color(0xFF0A0A0A), text2 = Color(0xFF4A4A46), text3 = Color(0xFF5F5F5A),
             accent = Color(0xFFFF5A1F), onAccent = Color(0xFF0A0A0A),
             strength = Color(0xFFFF5A1F), endurance = Color(0xFF0E4EC8), load = Color(0xFF0A0A0A), onData = Color(0xFF0A0A0A),
             good = Color(0xFF127A3B), warn = Color(0xFFB45F00), bad = Color(0xFFD03B3B), dark = false,
@@ -114,7 +114,7 @@ object Looks {
         "tone", "Тон", "Мягкий Material 3: цветные плашки, крупные скругления",
         Palette(
             bg = Color(0xFFF9F9FE), surface = Color(0xFFEEEDF5), surface2 = Color(0xFFE3DFFF), line = Color(0xFFC7C5D5),
-            text = Color(0xFF1C1B20), text2 = Color(0xFF474553), text3 = Color(0xFF777585),
+            text = Color(0xFF1C1B20), text2 = Color(0xFF474553), text3 = Color(0xFF5F5D6D),
             accent = Color(0xFF3E53C7), onAccent = Color(0xFFFFFFFF),
             strength = Color(0xFF3E53C7), endurance = Color(0xFF036A65), load = Color(0xFF9A4A13), onData = Color(0xFFFFFFFF),
             good = Color(0xFF1E7A45), warn = Color(0xFF9A4A13), bad = Color(0xFFBA1A1A), dark = false,
@@ -131,7 +131,7 @@ object Looks {
         "minimal", "Минимализм", "Белый, крупные заголовки, линии вместо карточек",
         Palette(
             bg = Color(0xFFFFFFFF), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFF1F1EF), line = Color(0xFFE3E3E1),
-            text = Color(0xFF111111), text2 = Color(0xFF6F6F6F), text3 = Color(0xFF9B9B9B),
+            text = Color(0xFF111111), text2 = Color(0xFF5C5C5C), text3 = Color(0xFF6E6E6E),
             accent = Color(0xFF111111), onAccent = Color(0xFFFFFFFF),
             strength = Color(0xFFFF4D12), endurance = Color(0xFF111111), load = Color(0xFF9B9B9B), onData = Color(0xFFFFFFFF),
             good = Color(0xFF1F8A4C), warn = Color(0xFFC46A00), bad = Color(0xFFD7372B), dark = false,
@@ -148,7 +148,7 @@ object Looks {
         "minimal_dark", "Минимализм тёмный", "Чёрный, крупные заголовки, линии вместо карточек",
         Palette(
             bg = Color(0xFF0D0D0D), surface = Color(0xFF0D0D0D), surface2 = Color(0xFF1C1C1C), line = Color(0xFF2B2B2B),
-            text = Color(0xFFF4F4F2), text2 = Color(0xFF9E9E9E), text3 = Color(0xFF6C6C6C),
+            text = Color(0xFFF4F4F2), text2 = Color(0xFFABABAB), text3 = Color(0xFF8C8C8C),
             accent = Color(0xFFF4F4F2), onAccent = Color(0xFF0D0D0D),
             strength = Color(0xFFFF5A1F), endurance = Color(0xFFF4F4F2), load = Color(0xFF8C8C8C), onData = Color(0xFF0D0D0D),
             good = Color(0xFF4CD787), warn = Color(0xFFF2B84B), bad = Color(0xFFFF5C5C), dark = true,

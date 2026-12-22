@@ -185,7 +185,7 @@ class RunManualUiTest {
         show(repo, Navigator(Screen.Today)) { RunManualScreen(easy) }
         // A lap walked: over 18 minutes a km.
         type("Круги по порядку", "80 82 250 81")
-        assertTrue(compose.onAllNodesWithText("Не похоже на времена кругов", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Не похоже на время кругов", substring = true).fetchSemanticsNodes().isEmpty())
         type("Время пробежки", "8:13")
         compose.onNodeWithText("4").performScrollTo().performClick()
         settle()

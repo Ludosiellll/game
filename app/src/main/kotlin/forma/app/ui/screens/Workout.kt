@@ -21,8 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -35,18 +38,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,10 +56,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import forma.app.data.LiftItem
 import forma.app.data.SetEntity
 import forma.app.data.SlotReport
@@ -73,14 +76,14 @@ import forma.app.ui.components.FCard
 import forma.app.ui.components.FitTitle
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
+import forma.app.ui.components.NumText
 import forma.app.ui.components.PrimaryButton
 import forma.app.ui.components.Ring
-import forma.app.ui.components.SectionLabel
+import forma.app.ui.components.RoundIcon
 import forma.app.ui.components.Stepper
 import forma.app.ui.components.StepperGroup
 import forma.app.ui.components.StepperSlot
 import forma.app.ui.components.TopBar
-import forma.app.ui.components.NumText
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
@@ -93,10 +96,9 @@ import forma.core.strength.DoneSet
 import forma.core.strength.Plates
 import forma.core.strength.Progression
 import forma.core.text.Ru
+import kotlin.math.max
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.max
-import androidx.core.net.toUri
 
 /** The fields and the hint of one exercise as they were before a set was logged or deleted: "Отменить" brings them back. */
 private data class Fields(val weight: Double, val reps: Int, val rir: Int?, val advice: Pair<String, Int>?)
@@ -387,7 +389,7 @@ fun WorkoutScreen(workoutId: Long) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 val elapsed = ((tick - w.startedAt) / 1000).toInt().coerceAtLeast(0)
                 TopBar(plan.title, "${Ru.clock(elapsed)} · ${plan.items.indexOf(item) + 1} из ${plan.items.size}", onBack = { nav.back() }) {
-                    GhostButton("Завершить", { finishing = true }, height = 48.dp)
+                    GhostButton("Закончить", { finishing = true }, height = 48.dp)
                 }
                 ScreenHint(Hints.WORKOUT, Hints.WORKOUT_TEXT)
                 // «Тренировка полегче», not «Лёгкая неделя»: the same banner shows on a «Так себе» day and on legs 0–3 days before a race.
@@ -418,66 +420,49 @@ fun WorkoutScreen(workoutId: Long) {
                     ) { Icon(Ic.plus, "Добавить упражнение", tint = F.c.text, modifier = Modifier.size(16.dp)) }
                 }
 
-                // Header.
+                // Header: the exercise, then what to do with it, the biggest things on the screen; the rest is behind the
+                // buttons (22 December: «75 кг, 3 по 6» was a grey line under two buttons, one of them red, and three links).
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // The name gets the whole width (the buttons beside it cut «ПРИСЕДАНИЯ» into «ПРИСЕД / АНИЯ»).
-                    FitTitle(titleText(item.name), style = T.title(if (F.type.capsTitles || F.type.mega) 34.sp else 24.sp), modifier = Modifier.fillMaxWidth())
-                    // Another exercise in its place, or none: only before its first set (the sets belong to the exercise).
-                    if (mine.isEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            GhostButton("Заменить", {
-                                nav.push(Screen.Library(forma.app.ui.LibraryMode.SwapInWorkout(workoutId, item.position, item.exerciseId)))
-                            }, height = 44.dp)
-                            if (plan.items.size > 1) GhostButton("Убрать", { removing = item.position }, height = 44.dp, color = F.c.bad)
+                    // How to do it, what works and why it stands here: open the first time on the exercise, a tap away after.
+                    var how by rememberSaveable(item.exerciseId) { mutableStateOf(item.prescription.calibrate) }
+                    val swap = { nav.push(Screen.Library(forma.app.ui.LibraryMode.SwapInWorkout(workoutId, item.position, item.exerciseId))) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FitTitle(titleText(item.name), style = T.title(22.sp), modifier = Modifier.weight(1f))
+                        Box {
+                            var menu by remember(item.position) { mutableStateOf(false) }
+                            RoundIcon(Ic.more, "Ещё", { menu = true })
+                            androidx.compose.material3.DropdownMenu(menu, { menu = false }, containerColor = F.c.surface2) {
+                                @Composable fun row(text: String, act: () -> Unit) =
+                                    androidx.compose.material3.DropdownMenuItem({ Text(text, style = T.body(15.sp)) }, { menu = false; act() })
+                                // Between the sets «Как делать» lives here: the row of buttons is gone with the first set.
+                                if (mine.isNotEmpty()) row(if (how) "Скрыть технику" else "Как делать") { how = !how }
+                                row(if (note == null) "Добавить заметку" else "Изменить заметку") { noting = true }
+                                if (mine.isEmpty() && plan.items.size > 1) row("Убрать упражнение") { removing = item.position }
+                            }
                         }
                     }
-                    // How to do it: open the first time on the exercise, a tap away after.
-                    forma.core.model.Cues.of(item.exerciseId)?.let { cue ->
-                        var how by androidx.compose.runtime.saveable.rememberSaveable(item.exerciseId) { mutableStateOf(item.prescription.calibrate) }
-                        Text(
-                            if (how) cue else "Как делать ›",
-                            style = T.secondary(14.sp),
-                            modifier = Modifier.clickable(onClickLabel = if (how) "Скрыть" else "Как делать") { how = !how },
-                        )
-                    }
                     val p = item.prescription
-                    // Minimal: the prescription said in one plain line, in place of the pills.
-                    if (F.type.mega) Text(prescriptionLine(ex, p), style = T.secondary(15.sp))
-                    else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (ex.load != LoadKind.TIMED) {
-                            Pill(if (p.weight != null) Texts.weight(ex, p.weight!!) else "вес подбираем", filled = true)
-                            Pill(if (p.calibrate) "${p.sets} ${Ru.plural(p.sets, "подход", "подхода", "подходов")}" else "${p.sets} × ${p.reps}")
-                            if (p.top) Pill("последний ${p.reps}+")
-                        } else Pill("${p.sets} × ${p.reps} с", filled = true)
-                        // A hold has no reps to leave; none left is «до отказа», as the plan's row and the workout line say.
-                        if (!p.calibrate && ex.load != LoadKind.TIMED) Pill(if (p.rir <= 0) "до отказа" else "оставь ${p.rir}")
+                    // The figure is read before every set, the name once: the figure is the largest thing (22 December, after
+                    // the logging screens of Gravitus and Strong), written as the plan is everywhere: «3×6 · 75 кг».
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val big = T.number(46.sp)
+                        BasicText(
+                            forma.app.ui.theme.numText(prescriptionBig(ex, p), big), style = big.copy(color = F.c.text), maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = 46.sp, stepSize = 2.sp),
+                        )
+                        prescriptionRest(ex, p).takeIf { it.isNotEmpty() }?.let { Text(it, style = T.body(17.sp)) }
                     }
                     // The person's own note on the exercise: the seat, the grip — what is forgotten from one week to the next.
                     if (note != null) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(F.shape.radiusSmall)).background(F.c.surface2)
-                                .clickable(onClickLabel = "Изменить заметку") { noting = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                .clickable(onClickLabel = "Изменить заметку") { noting = true }.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(Ic.pin, null, tint = F.c.text2, modifier = Modifier.size(14.dp))
                             Text(note, style = T.body(14.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f))
                         }
-                    }
-                    // What it is in this day, what works, why here in the order: one tap away, not in the way of the sets.
-                    var about by remember(item.position) { mutableStateOf(false) }
-                    Text(
-                        if (about) "Зачем и какие мышцы ▴" else "Зачем и какие мышцы ▾", style = T.body(13.sp, FontWeight.Bold).copy(color = F.c.text2),
-                        modifier = Modifier.clickable(onClickLabel = if (about) "Свернуть" else "Показать, зачем упражнение") { about = !about }.padding(vertical = 4.dp),
-                    )
-                    if (about) {
-                        Text(Texts.roleLine(item.slot.role, ex) + " " + Texts.orderWhy(item.slot.role, ex), style = T.secondary(13.sp))
-                        Text(Texts.muscles(ex), style = T.secondary(13.sp))
-                    }
-                    if (note == null) {
-                        Text(
-                            "Заметка к упражнению", style = T.body(13.sp, FontWeight.Bold).copy(color = F.c.accent),
-                            modifier = Modifier.clickable(onClickLabel = "Добавить заметку") { noting = true }.padding(vertical = 4.dp),
-                        )
                     }
                     if (ex.equipment == Equipment.BARBELL && ex.bar != null && inp.weight > ex.bar!!) PlatesLine(inp.weight, ex.bar!!)
                     val last = lastReport
@@ -485,15 +470,15 @@ fun WorkoutScreen(workoutId: Long) {
                         p.phase == forma.core.strength.Phase.TEST -> Hint(
                             "Проверка максимума. После разминки по 1 разу: " +
                                 p.attempts.orEmpty().joinToString(", потом ") { Texts.weight(ex, it) } +
-                                ". Между попытками 3–5 минут, со страховкой. Отмечай только взятую попытку. Если первая пошла тяжело или не вышла, на этом проверка закончена.",
+                                ". Между попытками 3–5\u00A0минут, со страховкой. Отмечай только удачную. Если попытка пошла тяжело или не вышла, на этом всё.",
                             F.c.accent, Ic.info,
                         )
                         p.phase == forma.core.strength.Phase.TAPER -> Hint(
-                            "Перед проверкой максимума: подходов вдвое меньше, вес тот же, без «+».",
+                            "Скоро проверка максимума. Подходов вдвое меньше, вес тот же.",
                             F.c.accent, Ic.info,
                         )
                         p.calibrate -> Hint(
-                            "${Texts.startWith(ex, inp.weight)}, стоп, когда можешь ещё ${p.rir} (не больше 15 раз).",
+                            "${Texts.startWith(ex, inp.weight)}. Стоп, когда можешь ещё\u00A0${p.rir}, но не больше 15\u00A0раз.",
                             F.c.accent, Ic.info,
                         )
                         // «Прошлый раз 80 кг × 8 · 85 кг × 6, 5.» alone: what changed since is in the fields, and the summary
@@ -504,7 +489,7 @@ fun WorkoutScreen(workoutId: Long) {
                             val done = setsLine(ex, last.first.map { it.weight to it.reps })
                             val lighter = last.second?.outcome == forma.core.strength.Outcome.Deload
                             Text(
-                                if (lighter) "Прошлый раз была тренировка полегче: $done." else "Прошлый раз $done.",
+                                if (lighter) "В прошлый раз было полегче: $done." else "В прошлый раз $done.",
                                 style = T.secondary(14.sp),
                             )
                         }
@@ -513,11 +498,21 @@ fun WorkoutScreen(workoutId: Long) {
                     if (ex.assisted && (p.weight ?: 0.0) < 0) {
                         val pull = ex.pattern == forma.core.model.Pattern.VERTICAL_PULL
                         Hint(
-                            "Помощь — это гравитрон или резинка. Если их нет, " +
+                            "Помощь даёт гравитрон или резинка. Если их нет, " +
                                 (if (pull) "подойдёт тяга верхнего блока" else "подойдут обратные отжимания от скамьи") + ". " +
                                 "Когда сможешь 5 раз без помощи, план её уберёт.",
                             F.c.accent, Ic.info,
                         )
+                    }
+                    // Before the first set: how to do it, or another exercise in its place (the sets belong to the exercise).
+                    if (mine.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GhostButton(if (how) "Скрыть" else "Как делать", { how = !how })
+                        GhostButton("Заменить", swap)
+                    }
+                    if (how) {
+                        forma.core.model.Cues.of(item.exerciseId)?.let { Text(it, style = T.body(15.sp)) }
+                        Text(Texts.muscles(ex), style = T.secondary(14.sp))
+                        Text(Texts.roleLine(item.slot.role, ex) + " " + Texts.orderWhy(item.slot.role, ex), style = T.secondary(14.sp))
                     }
                 }
 
@@ -531,10 +526,12 @@ fun WorkoutScreen(workoutId: Long) {
                         }
                         item.warmups.isNotEmpty() -> Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                SectionLabel("Разминка", Modifier.weight(1f))
-                                TextButton({ warmMarks.add(skipKey) }) { Text("Без разминки", style = T.body(14.sp, FontWeight.Bold).copy(color = F.c.accent)) }
+                                Text("Разминка", style = T.body(16.sp, FontWeight.ExtraBold), modifier = Modifier.weight(1f))
+                                Text(
+                                    "Пропустить", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.text2),
+                                    modifier = Modifier.clickable(onClickLabel = "Пропустить разминку") { warmMarks.add(skipKey) }.padding(start = 16.dp, top = 14.dp, bottom = 14.dp),
+                                )
                             }
-                            Text("Отмечай касанием.", style = T.secondary(12.sp))
                             item.warmups.forEachIndexed { i, s ->
                                 val key = "${keyOf(item)}:$i"
                                 val ticked = key in warmMarks
@@ -542,13 +539,13 @@ fun WorkoutScreen(workoutId: Long) {
                                 Row(
                                     Modifier.fillMaxWidth().clickable(onClickLabel = if (ticked) "Снять отметку" else "Отметить разминочный подход") {
                                         if (ticked) warmMarks.remove(key) else warmMarks.add(key)
-                                    }.padding(vertical = 10.dp),
+                                    }.testTag("warm-up").padding(vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    NumText("Р${i + 1}", style = T.number(14.sp).copy(color = F.c.text3), modifier = Modifier.width(36.dp))
-                                    NumText(Texts.weightReps(ex, s.weight, s.reps), style = T.number(16.sp).copy(color = if (ticked) F.c.text3 else F.c.text2), modifier = Modifier.weight(1f))
+                                    NumText(Texts.weightReps(ex, s.weight, s.reps), style = T.number(17.sp).copy(color = if (ticked) F.c.text3 else F.c.text), modifier = Modifier.weight(1f))
+                                    // An empty ring asks to be ticked: no line of words over the list.
                                     Box(
-                                        Modifier.size(24.dp).clip(CircleShape).background(if (ticked) F.c.good else F.c.surface2),
+                                        Modifier.size(24.dp).clip(CircleShape).then(if (ticked) Modifier.background(F.c.good) else Modifier.border(1.5.dp, F.c.text3, CircleShape)),
                                         contentAlignment = Alignment.Center,
                                     ) { if (ticked) Icon(Ic.check, null, tint = F.c.onData, modifier = Modifier.size(14.dp)) }
                                 }
@@ -616,7 +613,7 @@ fun WorkoutScreen(workoutId: Long) {
                             Column {
                                 Text(
                                     "Чтобы слышать конец отдыха с выключенным экраном, разреши уведомления и будильники.",
-                                    style = T.secondary(12.sp),
+                                    style = T.secondary(13.sp),
                                 )
                                 Row {
                                     TextButton({
@@ -652,7 +649,7 @@ fun WorkoutScreen(workoutId: Long) {
                     }
                     if (unrated != null) {
                         Column(Modifier.testTag("rate-last"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Hint("Прошлый подход без отметки. Сколько повторов ещё оставалось?", F.c.warn, Ic.info)
+                            Hint("Сколько повторов ещё оставалось в прошлом подходе?", F.c.warn, Ic.info)
                             RirChips(null) { v ->
                                 if (v != null) {
                                     val fixed = unrated.copy(rir = v)
@@ -667,10 +664,8 @@ fun WorkoutScreen(workoutId: Long) {
                     // can be gone (after «Отменить», an edit, back to the exercise), and the scroll above is out of view
                     // while resting (23 November: it sat under the logged sets, behind this panel).
                     if (plusSet) Hint(lastSetRule(item.prescription), F.c.strength, Ic.info)
-                    SectionLabel(
-                        if (n < planned) "Подход ${n + 1} из $planned" else "Дополнительный подход",
-                        color = F.c.strength,
-                    )
+                    Text(if (n < planned) "Подход ${n + 1} из $planned" else "Дополнительный подход", style = T.body(16.sp, FontWeight.ExtraBold))
+                    if (n < planned) forma.app.ui.components.Segments(n, planned, now = true)
                     val timed = ex.load == LoadKind.TIMED
                     val repsText = inp.reps.toString()
                     val repsUnit = if (timed) "сек" else "раз"
@@ -711,7 +706,7 @@ fun WorkoutScreen(workoutId: Long) {
                         StepperGroup(listOf(weightSlot, repsSlot))
                     }
                     if (!timed) {
-                        Text("Сколько повторов ещё оставалось?", style = T.secondary(12.sp))
+                        Text("Сколько повторов ещё оставалось?", style = T.secondary(14.sp))
                         RirChips(inp.rir) { inp.rir = it }
                     }
                 }
@@ -744,7 +739,7 @@ fun WorkoutScreen(workoutId: Long) {
                         val closes = n + 1 >= planned
                         val nx = if (closes) nextOpen(plan.items, logged.position, ::count) else null
                         val recordText = record?.let {
-                            "Рекорд! " + if (ex.load == LoadKind.EXTERNAL) "Около ${Texts.oneRm(ex, it)} на 1 раз. " else ""
+                            "Рекорд. " + if (ex.load == LoadKind.EXTERNAL) "Около ${Texts.oneRm(ex, it)}${Texts.hand(ex)} на 1 раз. " else ""
                         } ?: ""
                         var nextKey: String? = null
                         var nextBefore: Pair<String, Int>? = null
@@ -852,7 +847,7 @@ fun WorkoutScreen(workoutId: Long) {
             hasSets = sets.isNotEmpty(),
             notStarted = plan.items.filter { count(it.position) == 0 }.map { it.name },
             endNote = if (lastSetAt != null && end != nowMs) {
-                "Последний подход был в ${timeOfDay(lastSetAt)}. Время тренировки считаю до ${timeOfDay(end)}."
+                "Время тренировки посчитано до ${timeOfDay(end)}, по последнему подходу."
             } else null,
             onDismiss = { finishing = false },
             onCancelWorkout = {
@@ -942,17 +937,6 @@ private fun openNotificationSettings(context: android.content.Context) {
     listOf(own, app).firstOrNull { runCatching { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
 }
 
-@Composable
-private fun Pill(text: String, filled: Boolean = false) {
-    val shape = if (F.shape.pill) RoundedCornerShape(50) else RoundedCornerShape(F.shape.radiusSmall)
-    var m = Modifier.clip(shape)
-    m = if (filled) m.background(F.c.strength) else m.border(if (F.shape.border > 0.dp) F.shape.border else 1.dp, F.c.line, shape)
-    NumText(
-        text, style = T.number(13.sp, FontWeight.Bold).copy(color = if (filled) F.c.onData else F.c.text),
-        modifier = m.padding(horizontal = 11.dp, vertical = 6.dp),
-    )
-}
-
 /** "How many more reps could you do": 0–4 and 5+, tap again to clear. */
 @Composable
 private fun RirChips(value: Int?, onChange: (Int?) -> Unit) {
@@ -966,9 +950,9 @@ private fun RirChips(value: Int?, onChange: (Int?) -> Unit) {
 @Composable
 private fun Hint(text: String, color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector = Ic.up) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(16.dp).padding(top = 2.dp))
+        Icon(icon, null, tint = color, modifier = Modifier.padding(top = 1.dp).size(16.dp))
         // Coloured words on a dark ground, except the minimal looks: there the colour is the icon's, the words stay plain.
-        Text(text, style = T.body(13.sp, FontWeight.SemiBold).copy(color = if (F.c.dark && !F.type.mega) color else F.c.text))
+        Text(Ru.glue(text), style = T.body(14.sp, FontWeight.SemiBold).copy(color = if (F.c.dark && !F.type.mega) color else F.c.text))
     }
 }
 
@@ -976,7 +960,7 @@ private fun Hint(text: String, color: Color, icon: androidx.compose.ui.graphics.
 private fun PlatesLine(total: Double, bar: Double) {
     val l = Plates.loadout(total, bar)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("На сторону", style = T.secondary(12.sp))
+        Text("На сторону", style = T.secondary(13.sp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             l.perSide.forEach { p ->
                 val h = when {
@@ -1024,7 +1008,7 @@ private fun RestBar(leftMs: Long, fraction: Float, next: String?, onMinus: () ->
                 Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(F.c.line)) {
                     Box(Modifier.fillMaxWidth(if (over) 1f else fraction).height(4.dp).background(if (over) F.c.text3 else F.c.strength))
                 }
-                if (next != null) Text("дальше: $next", style = T.secondary(12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (next != null) Text("дальше: $next", style = T.secondary(13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!over) SmallButton("−15", onMinus)
             SmallButton("+15", onPlus)
@@ -1037,7 +1021,7 @@ private fun RestBar(leftMs: Long, fraction: Float, next: String?, onMinus: () ->
         Column(Modifier.weight(1f)) {
             Text(labelText(if (over) "Отдых окончен" else "Отдых"), style = T.label())
             NumText(clock, style = T.number(22.sp).copy(color = if (over) F.c.text2 else F.c.text))
-            if (next != null) Text("дальше: $next", style = T.secondary(11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (next != null) Text("дальше: $next", style = T.secondary(12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (!over) SmallButton("−15", onMinus)
         SmallButton("+15", onPlus)
@@ -1113,11 +1097,10 @@ private fun FinishDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = F.c.surface,
-        title = { Text(if (hasSets) "Как тяжело было в целом?" else "Ни одного подхода", style = T.title(20.sp)) },
+        title = { Text(if (hasSets) "Насколько тяжело было?" else "Ни одного подхода", style = T.title(20.sp)) },
         text = {
             if (hasSets) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("От 1 до 10.", style = T.secondary(14.sp))
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         (1..5).forEach { v -> Chip("$v", rpe == v, { rpe = v }, Modifier.weight(1f), minWidth = 0.dp) }
                     }
@@ -1193,7 +1176,7 @@ private fun EditSetDialog(s: SetEntity, ex: forma.core.model.Exercise, onDismiss
                 if (load != LoadKind.TIMED) SignedWeightField(weight, { weight = it }, ex.assisted, help, { help = it })
                 NumberField(reps, { reps = it }, if (load == LoadKind.TIMED) "Секунды" else "Повторы", keyboard = androidx.compose.ui.text.input.KeyboardType.Number)
                 if (load != LoadKind.TIMED) {
-                    Text("Сколько ещё оставалось?", style = T.secondary(13.sp))
+                    Text("Сколько повторов ещё оставалось?", style = T.secondary(13.sp))
                     RirChips(rir) { rir = it }
                 }
                 Text(
@@ -1254,7 +1237,7 @@ private fun NoteDialog(value: String, name: String, onDismiss: () -> Unit, onSav
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextInput(text, { text = it }, "Будет в каждой тренировке, где есть «$name»", placeholder = "сиденье 4, хват шире", maxLength = 80)
-                if (value.isNotEmpty()) Text("Пустая заметка удаляется.", style = T.secondary(12.sp))
+                if (value.isNotEmpty()) Text("Пустая заметка удаляется.", style = T.secondary(13.sp))
             }
         },
         confirmButton = { TextButton({ onSave(text) }) { Text("Сохранить", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.accent)) } },
@@ -1263,35 +1246,39 @@ private fun NoteDialog(value: String, name: String, onDismiss: () -> Unit, onSav
 }
 
 /**
- * The prescription in one plain line: «72,5 кг, 3 по 8. Стоп, когда можешь ещё 2.», dumbbells «По 14 кг, 3 по 10.» (as the
- * set rows say «по 14 кг × 10»: «14 кг ×2, 3 по 10» read as two reps). The last set's own rule (a «+» set: on past the
+ * What to do, the figure of the screen, in the plan's own way of «Сегодня» and «План»: «3×6 · 75 кг», «3×10 · по 14 кг»,
+ * «3×8 · свой вес», «3×45 с»; «75 кг × 6» is a set done. The weight still to be found is said so.
+ */
+fun prescriptionBig(ex: forma.core.model.Exercise, p: forma.core.strength.Prescription): String = when {
+    ex.load == LoadKind.TIMED -> "${p.sets}×${p.reps}\u00A0с"
+    p.weight == null -> "Вес подберём"
+    else -> "${p.sets}×${p.reps} · " + Ru.glue(Texts.load(ex, p.weight!!))
+}
+
+/**
+ * Where to stop: «Стоп, когда можешь ещё 2.»; how many sets only while the figure over it is not there yet. The last set's own rule (a «+» set: on past the
  * reps, stop with [forma.core.strength.Prescription.topRir] left) is said once, in the panel above that set's label
  * ([lastSetRule]). 23 November: the line said «в последнем сколько сможешь» — read in the gym as «to failure» — while the
  * hint under the sets said «Остановись, когда сможешь ещё 2».
  */
-fun prescriptionLine(ex: forma.core.model.Exercise, p: forma.core.strength.Prescription): String {
-    if (ex.load == LoadKind.TIMED) return "${p.sets} ${Ru.plural(p.sets, "подход", "подхода", "подходов")} по ${p.reps} с."
-    val weight = p.weight?.let { w ->
-        if (ex.perHand && ex.load == LoadKind.EXTERNAL) "По ${Ru.kg(w)} кг" else Texts.weight(ex, w)
-    } ?: "Вес подберём"
-    val sets = if (p.calibrate) "${p.sets} ${Ru.plural(p.sets, "подход", "подхода", "подходов")}" else "${p.sets} по ${p.reps}"
-    val reserve = when {
+fun prescriptionRest(ex: forma.core.model.Exercise, p: forma.core.strength.Prescription): String {
+    return when {
+        ex.load == LoadKind.TIMED -> ""
+        p.weight == null -> "${p.sets} ${Ru.plural(p.sets, "подход", "подхода", "подходов")}."
         p.calibrate -> ""
-        p.rir <= 0 -> " До отказа."
-        else -> " Стоп, когда можешь ещё ${p.rir}."
+        p.rir <= 0 -> "До отказа."
+        else -> "Стоп, когда можешь ещё\u00A0${p.rir}."
     }
-    // A sentence from its first letter: «Свой вес, 3 по 8.», «Помощь 15 кг, 3 по 8.»
-    return "$weight, $sets.$reserve".replaceFirstChar { it.uppercase() }
 }
 
 /**
- * The last («+») set's rule, said once: «Последний подход: после 8 продолжай, стоп, когда можешь ещё 1.» Two left only on
+ * The last («+») set's rule, said once: «Последний подход: 8 или больше. Стоп, когда можешь ещё 1.» Two left only on
  * legs with a hard run within two days, so «Скоро тяжёлый бег.» then is true.
  */
 fun lastSetRule(p: forma.core.strength.Prescription): String =
-    "Последний подход: после ${p.reps} продолжай, стоп, когда можешь ещё ${p.topRir}." +
-        if (p.topRir >= 2) " Скоро тяжёлый бег." else ""
+    "Последний подход: ${p.reps} или больше. Стоп, когда можешь ещё\u00A0${p.topRir}." +
+        if (p.topRir >= 2) " Побереги ноги, скоро тяжёлый бег." else ""
 
 /** An exercise's name inside a sentence: «Дальше жим штанги лёжа.» A name that starts with capitals («EZ-…») stays. */
-private fun inSentence(name: String): String =
+internal fun inSentence(name: String): String =
     if (name.length > 1 && name[1].isLowerCase()) name.replaceFirstChar { it.lowercase() } else name

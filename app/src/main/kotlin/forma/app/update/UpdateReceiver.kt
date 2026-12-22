@@ -57,7 +57,7 @@ class UpdateReceiver : BroadcastReceiver() {
         if (!RestTimer.notificationsAllowed(context) || !nm.areNotificationsEnabled()) return
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Обновления", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Splity обновлено — открыть"
+                description = "Сообщает, что Splity обновилось"
             })
         }
         val open = PendingIntent.getActivity(
@@ -68,7 +68,7 @@ class UpdateReceiver : BroadcastReceiver() {
             NOTIFICATION, NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_run)
                 .setContentTitle("Splity обновлено")
-                .setContentText("Нажми, чтобы открыть — расскажу, что нового")
+                .setContentText("Нажми, чтобы посмотреть, что нового")
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

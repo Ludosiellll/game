@@ -105,7 +105,7 @@ class CoachLeversGoalsTest {
         CoachActions.make(repo, ready(call(CoachActions.WEEK, "sides" to "gym")))
         assertEquals(RunFocus.NONE, repo.store.profileNow()!!.aim.run)
         val r = ready(call(CoachActions.GOAL, "meters" to 1500, "time" to "5:20", "date" to day.plusWeeks(6).toString()))
-        assertTrue("Важно" in r.text && "бега" in r.text, "a goal with no running in the week, and the card says the plan will be recounted: ${r.text}")
+        assertTrue("Важно" in r.text && "Бега в неделе" in r.text, "a goal with no running in the week, and the card says the plan will be recounted: ${r.text}")
     }
 
     // ---------- 3. The goal lift swapped on its heavy day: no word, and «во всех тренировках» is not true ----------
@@ -192,7 +192,7 @@ class CoachLeversGoalsTest {
         assertTrue("Важно" !in first.text, first.text)
         CoachActions.make(repo, first)
         val last = ready(call(CoachActions.REMOVE, "exercise" to calves[0].exerciseId))
-        assertTrue("Важно:" in last.text && "ахилл" in last.text && "1500 м" in last.text, last.text)
+        assertTrue("Важно:" in last.text && "толчок в беге" in last.text && "1500 м" in last.text, last.text)
     }
 
     @Test fun aGymGoalOnAWeekWithoutTheGymPointsToTheWeek() = runBlocking<Unit> {

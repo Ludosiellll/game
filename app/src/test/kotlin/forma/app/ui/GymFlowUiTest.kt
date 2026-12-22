@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -203,7 +204,7 @@ class GymFlowUiTest {
         val all = items(repo, id)
         log(repo, id, all.first(), 1)
         show(repo) { WorkoutScreen(id) }
-        compose.onNodeWithText("Завершить", ignoreCase = true).performClick()
+        compose.onNodeWithText("Закончить", ignoreCase = true).performClick()
         settle()
         compose.onNodeWithText("Сохранить").assertIsNotEnabled()
         assertTrue(texts("Выбери оценку").isNotEmpty())
@@ -252,7 +253,7 @@ class GymFlowUiTest {
         show(repo) { WorkoutScreen(id) }
         compose.onNodeWithText("Подход сделан").performClick()
         settle()
-        assertTrue(texts("Рекорд!").isNotEmpty())
+        assertTrue(texts("Рекорд.").isNotEmpty())
     }
 
     @Test fun aRecordIsOnlyAboveTheBestAndTheSetsBefore() {
@@ -264,9 +265,17 @@ class GymFlowUiTest {
         assertNull(recordAfter(bench, p, emptyList(), DoneSet(60.0, 5, 2), null, 72.0), "never done: nothing to beat")
     }
 
-    /** Dumbbells: one weight, two of them — "20 кг ×2" wherever the weight is said. */
+    /** Dumbbells: the weight of one, and said so: «×2» next to sets and reps read as twenty kilos done twice (22 December). */
     @Test fun dumbbellsAreShownPerHand() {
-        assertEquals("20 кг ×2", Texts.weight(Catalog["db_curl"], 20.0))
+        assertEquals("20 кг в каждой руке", Texts.weight(Catalog["db_curl"], 20.0))
+        assertEquals("по 20 кг", Texts.load(Catalog["db_curl"], 20.0))
+        assertEquals("60 кг", Texts.load(Catalog["bench"], 60.0))
+        // The same in the short list of a day.
+        assertEquals("2×6 · по 27,5 кг", forma.app.ui.screens.prescriptionShort(2, 6, 27.5, "db_bench"))
+        assertEquals("3×7 · +15 кг", forma.app.ui.screens.prescriptionShort(3, 7, 15.0, "pullup"))
+        assertEquals("3×8 · 85 кг", forma.app.ui.screens.prescriptionShort(3, 8, 85.0, "bench"))
+        assertEquals("3×5", forma.app.ui.screens.prescriptionShort(3, 5, 0.0, "pullup"))
+        assertEquals("3×5 · помощь 20 кг", forma.app.ui.screens.prescriptionShort(3, 5, -20.0, "pullup"))
         assertEquals("60 кг", Texts.weight(Catalog["bench"], 60.0))
     }
 
@@ -279,11 +288,13 @@ class GymFlowUiTest {
         val id = startWithWeight(repo)
         val (first, second) = items(repo, id).let { it[0] to it[1] }
         show(repo) { WorkoutScreen(id) }
-        assertTrue(texts("Заметка к упражнению").isNotEmpty(), "a note can be added")
+        compose.onNodeWithContentDescription("Ещё").performScrollTo().performClick()
+        settle()
+        assertTrue(texts("Добавить заметку").isNotEmpty(), "a note can be added")
         runBlocking { repo.updateSettings { it.copy(notes = mapOf(first.exerciseId to "сиденье 4, хват шире")) } }
         settle()
         assertTrue(texts("сиденье 4, хват шире").isNotEmpty())
-        assertTrue(texts("Заметка к упражнению").isEmpty())
+        assertTrue(texts("Добавить заметку").isEmpty())
         compose.onAllNodesWithText(second.name)[0].performScrollTo().performClick()
         settle()
         assertTrue(texts("сиденье 4").isEmpty(), "the note belongs to its exercise")
@@ -365,7 +376,9 @@ class GymFlowUiTest {
         val slot = t.slots.first()
         val nav = Navigator(Screen.Plan)
         show(repo, nav) { PlanScreen() }
-        compose.onAllNodesWithText(Catalog[slot.exerciseId].name)[0].performScrollTo().performClick()
+        compose.onNodeWithTag("session:${t.title}").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText(Catalog[slot.exerciseId].name).performScrollTo().performClick()
         settle()
         compose.onNodeWithText("4:00").assertExists()
         compose.onNodeWithText("5:00").assertExists()
@@ -375,7 +388,7 @@ class GymFlowUiTest {
         assertFalse(texts("Отдых между подходами").isNotEmpty(), "the sheet closed")
     }
 
-    /** Dumbbells with reps read once: "по 20 кг × 10", never "20 кг ×2 × 10"; the weight alone and the record keep "×2". */
+    /** Dumbbells with reps read once: "по 20 кг × 10"; the estimate is of one, said by [Texts.hand] beside it. */
     @Test fun dumbbellsWithRepsReadOnce() {
         val db = Catalog["db_curl"]
         val bench = Catalog["bench"]
@@ -383,7 +396,8 @@ class GymFlowUiTest {
         assertEquals("по 20 кг × 10, 10, 9", Texts.weightReps(db, 20.0, "10, 10, 9"))
         assertEquals("60 кг × 5", Texts.weightReps(bench, 60.0, 5))
         assertEquals("30 с", Texts.weightReps(Catalog["plank"], 0.0, 30))
-        assertEquals("30 кг ×2", Texts.oneRm(db, 30.1))
+        assertEquals("30 кг в каждой руке", Texts.oneRm(db, 30.1) + Texts.hand(db))
+        assertEquals("", Texts.hand(bench))
         assertEquals("100,5 кг", Texts.oneRm(bench, 100.4))
         // After a set only the verdict: the next set's numbers are in the fields under it, so no weight to misread there.
         val next = Texts.nextSet(db, NextSet(22.0, 10, 1, 4, 2, plus = false, calibrate = false))
@@ -391,7 +405,7 @@ class GymFlowUiTest {
         listOf(Outcome.AddWeight(20.0, 22.0, 10), Outcome.Reset(24.0, 22.0, 10), Outcome.Hold(22.0, 10, HoldReason.NEAR_MISS)).forEach { o ->
             val t = Texts.outcome(o, db)
             assertTrue("по 22 кг × 10" in t, t)
-            assertFalse("×2 ×" in t || "до по" in t, t)
+            assertFalse("в каждой руке ×" in t || "до по" in t, t)
         }
     }
 
@@ -419,7 +433,7 @@ class GymFlowUiTest {
         compose.onNodeWithText("Подход сделан").performClick()
         settle()
         assertEquals(all.sumOf { it.prescription.sets }, setsOf(repo, id).size, "the last set of the session")
-        assertTrue(texts("Рекорд!").isNotEmpty())
+        assertTrue(texts("Рекорд.").isNotEmpty())
     }
 
     /** Each hold has its own stopwatch: one started on the plank does not carry over to the side plank. */

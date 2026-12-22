@@ -135,7 +135,7 @@ class GymGoalTest {
         assertNull(GoalRisk.liftReps(press, "Жим в тренажёре", 5))
         assertNotNull(GoalRisk.liftRest(press, "Жим в тренажёре", 90))
         assertNull(GoalRisk.liftRest(press, "Жим в тренажёре", 150))
-        assertTrue("14 %" in assertNotNull(GoalRisk.liftDown(press, "Жим в тренажёре", 100.0, 86.0)))
+        assertTrue("14\u00A0%" in assertNotNull(GoalRisk.liftDown(press, "Жим в тренажёре", 100.0, 86.0)))
         assertNull(GoalRisk.liftDown(press, "Жим в тренажёре", 100.0, 95.0))
         assertNotNull(GoalRisk.pause(14, race, 30, null, null))
         assertNull(GoalRisk.pause(14, race, 120, null, null))

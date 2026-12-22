@@ -1,9 +1,5 @@
 package forma.app.ui.components
 
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -26,18 +22,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -45,13 +54,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
 import forma.app.ui.theme.labelText
 import forma.app.ui.theme.numText
+import forma.core.text.Ru
 
 /** Card surface in the current look. */
 @Composable
@@ -71,8 +81,10 @@ fun FCard(
         if (onClick != null) m = m.clickable(onClick = onClick)
         Column(m) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(F.c.line))
-            val inner = if (fill != null && fill != F.c.surface) padding else PaddingValues(top = 14.dp, bottom = 6.dp)
-            Column(Modifier.padding(inner), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+            val inner = if (fill != null && fill != F.c.surface) padding else if (gap == 0.dp) PaddingValues() else PaddingValues(top = 14.dp, bottom = 6.dp)
+            CompositionLocalProvider(LocalInCard provides true) {
+                Column(Modifier.padding(inner), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+            }
         }
         return
     }
@@ -86,8 +98,13 @@ fun FCard(
     var m = modifier.fillMaxWidth().clip(shape).background(fill ?: F.c.surface)
     if (border != null) m = m.border(border, shape)
     if (onClick != null) m = m.clickable(onClick = onClick)
-    Column(m.padding(padding), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+    CompositionLocalProvider(LocalInCard provides true) {
+        Column(m.padding(padding), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+    }
 }
+
+/** Inside a card a [SectionLabel] is a small caption of that card; on the page it is the heading of what follows. */
+private val LocalInCard = staticCompositionLocalOf { false }
 
 @Composable
 fun PrimaryButton(
@@ -104,7 +121,7 @@ fun PrimaryButton(
     var m = modifier.heightIn(min = height).clip(shape).background(if (enabled) color else F.c.surface2)
     if (F.shape.border > 0.dp) m = m.border(F.shape.border, F.c.line, shape)
     Row(
-        m.clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp),
+        m.clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -116,7 +133,8 @@ fun PrimaryButton(
             Text(
                 labelText(text),
                 style = T.body(16.sp, FontWeight.ExtraBold).copy(color = if (enabled) textColor else F.c.text3),
-                maxLines = 1,
+                // Two lines with large text on a narrow phone: the button grows, the words are not cut.
+                maxLines = 2, textAlign = TextAlign.Center,
             )
             return@Row
         }
@@ -139,10 +157,13 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier.heightIn(min = height).clip(shape)
             .border(if (F.shape.border > 0.dp) F.shape.border else 1.dp, if (F.shape.border > 0.dp) F.c.line else F.c.line, shape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(labelText(text), style = T.body(14.sp, FontWeight.Bold).copy(color = color), textAlign = TextAlign.Center)
+        val style = T.body(14.sp, FontWeight.Bold).copy(color = color, textAlign = TextAlign.Center)
+        // One word gets smaller rather than breaking in the middle («ПОДРОБН-ЕЕ» with large text); several words wrap.
+        if (text.any { it == ' ' }) Text(labelText(text), style = style)
+        else BasicText(labelText(text), style = style, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 0.5.sp))
     }
 }
 
@@ -189,9 +210,46 @@ fun Chip(
     }
 }
 
+/**
+ * The name of a part of the screen. On the page of «Минимализм» a heading one reads from arm's length, set apart by size
+ * and space (22 December: grey 11 sp captions, now over the line, now under it, held the screens together); inside a card,
+ * and in the other looks, a small caption.
+ */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = F.c.text2) {
-    Text(labelText(text), style = T.label().copy(color = color), modifier = modifier)
+fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color? = null) {
+    if (F.shape.flat && !LocalInCard.current) {
+        Text(text, style = T.heading().copy(color = color ?: F.c.text), modifier = modifier.padding(top = 10.dp).semantics { heading() })
+    } else {
+        Text(labelText(text), style = T.label().copy(color = color ?: F.c.text2), modifier = modifier)
+    }
+}
+
+/**
+ * How far along one is, as a row of pieces ([of] of them): done ones white, the one at hand in the accent ([now]), the
+ * rest faint. Read without reading: set 2 of 3, week 2 of 4.
+ */
+@Composable
+fun Segments(done: Int, of: Int, modifier: Modifier = Modifier, now: Boolean = false) {
+    if (of !in 1..12) return
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(of) { i ->
+            val color = when { i < done -> F.c.text; now && i == done -> F.c.accent; else -> F.c.line }
+            Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        }
+    }
+}
+
+/** A heading and its block, close together: the heading, a hairline, the content; [side]: a short fact at its right. */
+@Composable
+fun Section(title: String, gap: Dp = 12.dp, modifier: Modifier = Modifier, side: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (side == null) SectionLabel(title)
+        else Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionLabel(title, Modifier.weight(1f))
+            Text(side, style = T.secondary(13.sp))
+        }
+        FCard(gap = gap, content = content)
+    }
 }
 
 @Composable
@@ -201,19 +259,19 @@ fun StatTile(label: String, value: String, sub: String?, color: Color, modifier:
         Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Box(Modifier.fillMaxWidth().height(3.dp).background(F.c.text))
             Spacer(Modifier.height(6.dp))
-            Text(labelText(label), style = T.label(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(labelText(label), style = T.label(), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = T.label().fontSize, stepSize = 0.5.sp))
             val st = T.number(26.sp).copy(color = color)
             BasicText(numText(value, st), style = st, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 26.sp, stepSize = 1.sp))
-            if (sub != null) Text(sub, style = T.secondary(11.sp).copy(color = F.c.text3), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, style = T.secondary(13.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         return
     }
     FCard(modifier, padding = PaddingValues(12.dp), gap = 2.dp, fill = F.c.surface) {
-        Text(label, style = T.secondary(12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = T.secondary(13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         val st = T.number(24.sp).copy(color = color)
         // "1:45:30" in a third of a narrow screen: smaller, not cut.
         BasicText(numText(value, st), style = st, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 24.sp, stepSize = 1.sp))
-        if (sub != null) Text(sub, style = T.secondary(11.sp).copy(color = F.c.text3), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (sub != null) Text(sub, style = T.secondary(12.sp).copy(color = F.c.text3), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -315,7 +373,7 @@ fun TopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null
                 if (F.type.mega) title.uppercase() else title,
                 style = if (F.type.mega) T.title(22.sp) else T.body(17.sp, FontWeight.ExtraBold), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            if (subtitle != null) Text(subtitle, style = T.secondary(13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = T.secondary(13.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         actions()
     }
@@ -371,11 +429,34 @@ fun ListRow(title: String, subtitle: String? = null, trailing: String? = null, i
     Row(m.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (icon != null) Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = T.body(16.sp, FontWeight.SemiBold))
-            if (subtitle != null) Text(subtitle, style = T.secondary(13.sp))
+            Text(Ru.glue(title), style = T.body(16.sp, FontWeight.SemiBold))
+            if (subtitle != null) Text(Ru.glue(subtitle), style = T.secondary(13.sp))
         }
         if (trailing != null) T.number(16.sp, FontWeight.Bold).let { Text(numText(trailing, it), style = it) }
         if (onClick != null) Icon(Ic.chevron, null, tint = F.c.text3, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** The row that opens and closes what is under it, for a caller that keeps the state itself ([Fold] keeps its own). */
+@Composable
+fun FoldRow(title: String, open: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClickLabel = if (open) "Скрыть" else "Показать", onClick = onToggle),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, style = T.body(15.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f).padding(vertical = 6.dp))
+        Icon(Ic.chevron, null, tint = F.c.text3, modifier = Modifier.size(16.dp).rotate(if (open) -90f else 90f))
+    }
+}
+
+/** A line that opens and closes what is under it: explanations and rare things, one tap away. */
+@Composable
+fun Fold(title: String, modifier: Modifier = Modifier, gap: Dp = 10.dp, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column(modifier) {
+        Hairline()
+        FoldRow(title, open) { open = !open }
+        if (open) Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(gap), content = content)
     }
 }
 

@@ -13,7 +13,7 @@ import androidx.compose.ui.text.withStyle
  * rules (`---`) dropped. `_` alone is left as is: function names like set_profile have it.
  */
 fun markdownText(src: String): AnnotatedString = buildAnnotatedString {
-    val lines = src.replace("\r\n", "\n").split('\n').filterNot { RULE.matches(it) }
+    val lines = forma.core.text.Ru.glue(src).replace("\r\n", "\n").split('\n').filterNot { RULE.matches(it) }
     lines.forEachIndexed { i, line ->
         if (i > 0) append('\n')
         val heading = HEADING.find(line)

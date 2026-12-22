@@ -3,11 +3,14 @@ package forma.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -18,8 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -32,17 +38,20 @@ import forma.app.ui.Screen
 import forma.app.ui.components.Chip
 import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
+import forma.app.ui.components.Hairline
 import forma.app.ui.components.PrimaryButton
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.TopBar
 import forma.app.ui.theme.F
+import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
 import forma.core.model.Catalog
 import forma.core.model.LiftGoal
 import forma.core.strength.GymGoal
 import forma.core.text.Ru
-import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /**
  * «Цель в зале»: one lift to a weight. The way to it from the person's own sessions as it is typed, and what the plan
@@ -88,17 +97,31 @@ fun GymGoalScreen() {
         }
     }
     ScrollScreen {
-        TopBar("Цель в зале", "Один вес, к которому идёшь", onBack = { nav.back() })
+        TopBar("Цель в зале", onBack = { nav.back() })
         if (candidates.isEmpty()) {
             Text(
-                "В плане нет упражнения, на которое можно поставить цель: нужно упражнение на несколько мышц с весом — жим, присед, тяга.",
+                "Поставить цель пока не на что. Нужно упражнение с весом на несколько мышц, например жим, присед или тяга.",
                 style = T.body(15.sp),
             )
             return@ScrollScreen
         }
-        SectionLabel("Упражнение")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            candidates.forEach { c -> Chip(Catalog[c].name, c == chosen, { id = c }) }
+        // One line with the chosen lift; a tap opens the list (seven long names as chips stood in a column of their own).
+        var picking by rememberSaveable { mutableStateOf(false) }
+        Section("Упражнение", gap = 0.dp) {
+            (if (picking) candidates else listOfNotNull(chosen)).forEachIndexed { i, c ->
+                if (i > 0) Hairline()
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(selected = c == chosen, role = Role.RadioButton) {
+                        if (picking) id = c
+                        picking = !picking
+                    },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(Catalog[c].name, style = T.body(16.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                    if (!picking) Icon(Ic.chevron, null, tint = F.c.text3, modifier = Modifier.size(16.dp).rotate(90f))
+                    else if (c == chosen) Icon(Ic.check, null, tint = F.c.accent, modifier = Modifier.size(20.dp))
+                }
+            }
         }
         val each = chosen?.let { if (Catalog[it].perHand) " (каждая гантель)" else "" }.orEmpty()
         NumberField(kgText, { kgText = it }, "Вес$each", "кг", keyboard = KeyboardType.Decimal, placeholder = "100")
@@ -106,31 +129,29 @@ fun GymGoalScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(1 to "1 раз", 3 to "3 раза", 5 to "5 раз").forEach { (n, label) -> Chip(label, reps == n, { reps = n }, Modifier.weight(1f)) }
         }
-        NumberField(dateText, { dateText = it }, "Дата (если есть)", "дд.мм", keyboard = KeyboardType.Text, placeholder = "15.03")
+        NumberField(dateText, { dateText = it }, "Дата (необязательно)", "дд.мм", keyboard = KeyboardType.Text, placeholder = "15.03")
         Text(
             when {
                 dateBad -> "Не похоже на дату или она уже прошла. Пиши число и месяц через точку, например 15.03."
-                date != null -> "За ${GymGoal.TAPER_DAYS} дней до ${Ru.date(date)} подходов станет вдвое меньше при том же весе — сила проявится полностью. В сам день — проверка максимума."
-                else -> "Есть дата (соревнование, спор) — впиши: перед ней будет подводка и проверка максимума. Нет — просто иди к цели."
+                date != null -> "За ${GymGoal.TAPER_DAYS}\u00A0дней до ${Ru.date(date)} подходов станет вдвое меньше, вес тот же. В сам день проверка максимума."
+                else -> "Если есть дата, впиши её. Перед ней подходов станет меньше, а в сам день будет проверка максимума."
             },
             style = T.secondary(13.sp).let { if (dateBad) it.copy(color = F.c.warn) else it },
         )
         if (typed != null && kg != null && kotlin.math.abs(kg - typed) > 1e-9) {
-            Text("Шаг веса в твоём зале — ${Ru.kg(settings.onSteps(Catalog[chosen!!]).stepAt(kg))} кг, поэтому цель — ${Ru.kg(kg)} кг.", style = T.secondary(13.sp))
+            Text("В твоём зале шаг веса ${Ru.kg(settings.onSteps(Catalog[chosen!!]).stepAt(kg))}\u00A0кг, поэтому цель ${Ru.kg(kg)}\u00A0кг.", style = T.secondary(13.sp))
         }
         if (draft != null) {
-            FCard(gap = 8.dp) {
-                Text("Путь к цели", style = T.secondary(13.sp))
+            Section("Путь к цели") {
                 path?.share?.let { GoalBar(it) }
                 words?.let { Text(it, style = T.body(15.sp)) }
             }
         }
         val pr = proposal
         if (pr != null) {
-            SectionLabel("Что поменяется в плане")
-            FCard(gap = 8.dp) {
-                pr.lines.forEach { Text(it, style = T.body(14.sp)) }
-                Text("Твои подходы и повторы у этого упражнения заменятся этими. Снимешь цель — вернутся, если ты их не менял.", style = T.secondary(12.sp))
+            Section("Что поменяется в плане", gap = 8.dp) {
+                pr.lines.forEach { Text(it, style = T.body(15.sp)) }
+                Text("Твои подходы и повторы в этом упражнении заменятся. Если их потом не трогать, после цели вернутся прежние.", style = T.secondary(14.sp))
             }
         }
         val done = path?.verdict == GymGoal.Verdict.DONE
@@ -168,7 +189,7 @@ fun GymGoalCard() {
     FCard(gap = 6.dp) {
         Text("Цель в зале", style = T.secondary(13.sp))
         if (goal == null) {
-            Text("Поставь цель — например, пожать 100 кг. Приложение покажет, когда примерно её возьмёшь, и подстроит план.", style = T.body(14.sp))
+            Text("Например, пожать 100\u00A0кг. Приложение покажет, когда примерно это получится, и подстроит план.", style = T.body(14.sp))
             GhostButton("Поставить цель", { nav.push(Screen.GymGoal) }, Modifier.fillMaxWidth())
         } else {
             val ex = Catalog.find(goal.exerciseId)
@@ -213,22 +234,21 @@ fun GoalTestDayCard(today: LocalDate) {
         when {
             inPlan == null -> {}
             unwell -> Text(
-                "Сегодня тренировка облегчённая («Так себе» или первая после болезни) — проверять максимум не стоит. " +
-                    "Перенеси дату цели на ближайшую силовую с этим упражнением: «Прогресс → Сила → Изменить цель».",
+                "Сегодня тренировка облегчённая, максимум не проверяем. Перенеси дату цели на следующую силовую с этим упражнением: «Прогресс → Сила → Изменить цель».",
                 style = T.body(14.sp),
             )
-            test == null -> Text("Подходов с этим упражнением ещё не было — проверять нечего. Цель можно перенести.", style = T.body(14.sp))
+            test == null -> Text("Подходов с этим упражнением ещё не было, проверять нечего. Перенеси дату цели.", style = T.body(14.sp))
             inPlan == false -> Text(
                 "Сегодня по плану нет силовой с этим упражнением. Перенеси дату цели на день с ним: «Прогресс → Сила → Изменить цель».",
                 style = T.body(14.sp),
             )
             else -> {
-                Text("В силовой оно первым — это проверка максимума, на свежую голову, со страховкой:", style = T.body(14.sp))
+                Text("Сегодня оно первое в силовой. Проверяй со страховкой.", style = T.body(14.sp))
                 Text("Разминка: " + test.warmups.joinToString(", ") { "${Ru.kg(it.first)} × ${it.second}" } + ".", style = T.body(14.sp))
                 Text(
                     "Попытки на 1 раз: " + test.attempts.joinToString(", потом ") { "${Ru.kg(it)} кг" } +
-                        ". Между ними 3–5 минут. Первая пошла тяжело — вторую не ставь больше. План упражнения от проверки не меняется." +
-                        if (goal.reps > 1) " Цель на ${goal.reps} ${Ru.plural(goal.reps, "раз", "раза", "раз")} — здесь её максимум на один раз." else "",
+                        ". Между ними 3–5\u00A0минут. Если попытка пошла тяжело или не вышла, на этом всё. План после проверки прежний." +
+                        if (goal.reps > 1) " Цель на ${goal.reps}\u00A0${Ru.plural(goal.reps, "раз", "раза", "раз")} пересчитана в вес на 1\u00A0раз." else "",
                     style = T.body(14.sp),
                 )
             }

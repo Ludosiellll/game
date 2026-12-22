@@ -75,6 +75,7 @@ import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.PrimaryButton
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
@@ -229,7 +230,7 @@ fun ProgramWizard(start: Profile, first: Boolean, onBack: (() -> Unit)?, onDone:
                             scope.launch { onDone(draft.toProfile(start)) }
                         }
                     },
-                    Modifier.weight(2f), enabled = problem == null && !saving, icon = if (at == Step.INTRO) Ic.right else null,
+                    Modifier.weight(2f), enabled = problem == null && !saving,
                 )
             }
         }
@@ -267,9 +268,9 @@ private fun Question(title: String, text: String?) {
     }
 }
 
-/** One answer as a card: a mark, its name and what it means; picked — outlined, the tick in, a little bounce. */
+/** One answer as a card: its name and what it means; picked — outlined, the tick in, a little bounce. */
 @Composable
-private fun Answer(mark: String?, title: String, text: String?, selected: Boolean, badge: String? = null, onClick: () -> Unit) {
+private fun Answer(title: String, text: String?, selected: Boolean, badge: String? = null, onClick: () -> Unit) {
     val scale by animateFloatAsState(if (selected) 1f else 0.985f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "pick")
     val edge by animateColorAsState(if (selected) F.c.accent else F.c.line, tween(220), label = "edge")
     val shape = RoundedCornerShape(16.dp)
@@ -278,7 +279,6 @@ private fun Answer(mark: String?, title: String, text: String?, selected: Boolea
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (mark != null) Text(mark, style = T.body(24.sp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, style = T.body(16.sp, FontWeight.ExtraBold), modifier = Modifier.weight(1f, fill = false))
@@ -336,11 +336,10 @@ private fun Intro(first: Boolean) {
     MarkDrawing(t.value, Modifier.fillMaxWidth().height(200.dp))
     FitTitle(titleText(if (first) "Соберём твою программу" else "Соберём программу заново"), style = T.screenTitle())
     Text(
-        "Пара минут: чем занимаешься, сколько дней, как делить тренировки и на что упор. Потом приложение само подстраивает веса, " +
-            "подходы и бег под то, как у тебя идёт.",
-        style = T.secondary(15.sp),
+        "Несколько вопросов о цели, опыте и днях. Дальше веса, подходы и бег подстраиваются под твои тренировки сами.",
+        style = T.body(16.sp),
     )
-    Text("Займёт около 2 минут", style = T.secondary(13.sp).copy(color = F.c.text3))
+    
     if (first && cloud?.configured == true) {
         Banner("Уже есть тренировки в Splity (раньше «Форма»)? Войди, и они вернутся из облака", F.c.accent, icon = Ic.cloud) {
             nav.push(Screen.CloudSignIn(restore = true))
@@ -360,16 +359,15 @@ private fun SidesStep(d: ProfileDraft) {
         d.lift = if (s == Sides.RUN) LiftFocus.NONE else keptLift
         d.run = if (s == Sides.GYM) RunFocus.NONE else keptRun
     }
-    Answer("🏋️‍♂️🏃", "Зал и бег", "Сила и выносливость в одной неделе. Тяжёлые ноги и тяжёлый бег — в разные дни.", sides == Sides.BOTH) { pick(Sides.BOTH) }
-    Answer("🏋️‍♂️", "Только зал", "Веса, подходы и отдых — приложение ведёт по каждой тренировке.", sides == Sides.GYM) { pick(Sides.GYM) }
-    Answer("🏃", "Только бег", "Лёгкий бег, интервалы, длинные пробежки, стадион.", sides == Sides.RUN) { pick(Sides.RUN) }
+    Answer("Зал и бег", "Сила и выносливость в одной неделе. Тяжёлые ноги и тяжёлый бег в разные дни.", sides == Sides.BOTH) { pick(Sides.BOTH) }
+    Answer("Только зал", "Приложение подскажет вес, подходы и отдых на каждой тренировке.", sides == Sides.GYM) { pick(Sides.GYM) }
+    Answer("Только бег", "Лёгкий бег, интервалы, длинные пробежки, стадион.", sides == Sides.RUN) { pick(Sides.RUN) }
 }
 
 @Composable
 private fun GymStep(d: ProfileDraft) {
     Question("Зачем зал?", null)
-    val marks = mapOf(LiftFocus.STRENGTH to "🏆", LiftFocus.POWERBUILDING to "💪", LiftFocus.MUSCLE to "🔥", LiftFocus.GENERAL to "🌿")
-    LIFT_FOCUS.filter { it.value != LiftFocus.NONE }.forEach { c -> Answer(marks[c.value], c.label, c.text, d.lift == c.value) { d.lift = c.value } }
+    LIFT_FOCUS.filter { it.value != LiftFocus.NONE }.forEach { c -> Answer(c.label, c.text, d.lift == c.value) { d.lift = c.value } }
     if (d.aim.runs) {
         SectionLabel("Что важнее", Modifier.padding(top = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -382,27 +380,26 @@ private fun GymStep(d: ProfileDraft) {
 @Composable
 private fun RunStep(d: ProfileDraft) {
     Question("Зачем бег?", null)
-    val marks = mapOf(RunFocus.HEALTH to "❤️", RunFocus.ENDURANCE to "🛣️", RunFocus.SPEED to "⚡")
-    RUN_FOCUS.filter { it.value != RunFocus.NONE }.forEach { c -> Answer(marks[c.value], c.label, c.text, d.run == c.value) { d.run = c.value } }
+    RUN_FOCUS.filter { it.value != RunFocus.NONE }.forEach { c -> Answer(c.label, c.text, d.run == c.value) { d.run = c.value } }
     RunGoalPicker(d)
 }
 
 /** Five answers people give about the gym, said their way; they map to the three levels of the plan. */
 private val LEVELS = listOf(
-    Triple("🌱", "Я в зале впервые или только начинаю", Experience.NOVICE),
-    Triple("🐣", "Иногда хожу, без системы", Experience.NOVICE),
-    Triple("🙂", "Хожу регулярно, меньше двух лет", Experience.INTERMEDIATE),
-    Triple("📋", "Регулярно и по плану, знаю свои веса", Experience.INTERMEDIATE),
-    Triple("🦾", "Тренировки — часть моей жизни, больше двух лет", Experience.ADVANCED),
+    "В зале впервые или только начинаю" to Experience.NOVICE,
+    "Иногда хожу, без системы" to Experience.NOVICE,
+    "Хожу регулярно, меньше двух лет" to Experience.INTERMEDIATE,
+    "Регулярно и по плану, знаю свои веса" to Experience.INTERMEDIATE,
+    "Регулярно больше двух лет" to Experience.ADVANCED,
 )
 
 @Composable
 private fun LevelStep(d: ProfileDraft, picked: Int, onPick: (Int) -> Unit) {
     Question("Ты сейчас тренируешься?", "От этого зависят первые веса, сколько подходов и как часто лёгкая неделя.")
     // Before a pick, the answer that matches the level already set.
-    val shown = picked.takeIf { it >= 0 } ?: LEVELS.indexOfFirst { it.third == d.experience }
-    LEVELS.forEachIndexed { i, (mark, text, exp) ->
-        Answer(mark, text, null, shown == i) {
+    val shown = picked.takeIf { it >= 0 } ?: LEVELS.indexOfFirst { it.second == d.experience }
+    LEVELS.forEachIndexed { i, (text, exp) ->
+        Answer(text, null, shown == i) {
             onPick(i)
             d.experience = exp
         }
@@ -412,9 +409,9 @@ private fun LevelStep(d: ProfileDraft, picked: Int, onPick: (Int) -> Unit) {
 @Composable
 private fun RunLevelStep(d: ProfileDraft) {
     Question("Как с бегом сейчас?", null)
-    Answer("🚶", "Пока не пробегу 20 минут", "Начнём с бега вперемешку с ходьбой", d.runLevel == RunLevel.NONE) { d.runLevel = RunLevel.NONE }
-    Answer("🏃", "Пробегу 20–30 минут", "Бегаю спокойно, быстрых отрезков ещё не делал", d.runLevel == RunLevel.BASE) { d.runLevel = RunLevel.BASE }
-    Answer("🏃‍♂️💨", "Бегаю регулярно", "Делаю быстрые отрезки и длинные пробежки", d.runLevel == RunLevel.TRAINED) { d.runLevel = RunLevel.TRAINED }
+    Answer("Пока не пробегу 20 минут", "Начнём с бега вперемешку с ходьбой", d.runLevel == RunLevel.NONE) { d.runLevel = RunLevel.NONE }
+    Answer("Пробегу 20–30 минут", "Бегаю спокойно, быстрых отрезков ещё не было", d.runLevel == RunLevel.BASE) { d.runLevel = RunLevel.BASE }
+    Answer("Бегаю регулярно", "Делаю быстрые отрезки и длинные пробежки", d.runLevel == RunLevel.TRAINED) { d.runLevel = RunLevel.TRAINED }
     if (d.raceShown) {
         SectionLabel("Лучшее время за последние 2 месяца (необязательно)", Modifier.padding(top = 6.dp))
         RaceFields(d, "Время")
@@ -442,16 +439,15 @@ private fun WizardDays(d: ProfileDraft) {
 
 @Composable
 private fun SplitStep(d: ProfileDraft) {
-    Question("Как делить тренировки?", "Сколько подходов в неделю — решает цель. Сплит решает, как они разложены по дням.")
+    Question("Как делить тренировки?", "Число подходов в неделю зависит от цели. Здесь выбираешь, как разложить их по дням.")
     // What «сами» picks for these days, said in the card.
     val auto = remember(d.days, d.lift, d.run, d.emphasis, d.experience, d.minutes) {
         runCatching { ProgramGenerator.generate(d.toProfile(Profile()).copy(split = Split.AUTO, accents = emptySet()), LocalDate.now()) }.getOrNull()
             ?.let { p -> splitName(p) }
     }
-    val marks = mapOf(Split.AUTO to "✨", Split.FULL to "🧍", Split.UPPER_LOWER to "↕️", Split.PPL to "🔁")
     Split.entries.forEach { s ->
         Answer(
-            marks[s], s.ru, if (s == Split.AUTO && auto != null) "${s.note}. Сейчас это: $auto." else s.note, d.split == s,
+            s.ru, if (s == Split.AUTO && auto != null) "${s.note}. Сейчас это: $auto." else s.note, d.split == s,
             badge = if (s == Split.AUTO) "советую" else null,
         ) { d.split = s }
     }
@@ -471,7 +467,7 @@ private fun splitName(p: Program): String {
 
 @Composable
 private fun AccentsStep(d: ProfileDraft) {
-    Question("На что упор?", "До двух групп мышц. Им дадим больше подходов, остальное — как обычно. Можно нажать прямо на человечка.")
+    Question("На что упор?", "До двух групп мышц. Им дадим больше подходов. Можно нажать прямо на человечка.")
     fun toggle(m: Muscle) {
         d.accents = when {
             m in d.accents -> d.accents - m
@@ -505,7 +501,7 @@ private fun answers(d: ProfileDraft): List<String> = buildList {
     add(sidesOf(d.aim).label)
     if (d.aim.lifts) add(LIFT_FOCUS.first { it.value == d.lift }.label)
     if (d.aim.runs) add(RUN_FOCUS.first { it.value == d.run }.label)
-    if (d.aim.lifts) add(when (d.experience) { Experience.NOVICE -> "Начинаю"; Experience.INTERMEDIATE -> "Регулярно"; Experience.ADVANCED -> "Опытный" })
+    if (d.aim.lifts) add(when (d.experience) { Experience.NOVICE -> "Новичок"; Experience.INTERMEDIATE -> "Средний"; Experience.ADVANCED -> "Опытный" })
     add("${d.days.size} ${Ru.plural(d.days.size, "день", "дня", "дней")} в неделю")
     add("до ${d.minutes} мин")
     if (d.aim.lifts) add(d.split.ru)
@@ -576,20 +572,21 @@ private fun ResultStep(d: ProfileDraft) {
     }
     val lifts = program.week.days.flatMap { day -> day.sessions.filter { it.kind == SessionKind.LIFT } }
     val runs = program.week.days.flatMap { day -> day.sessions.filter { it.isRun } }
-    val name = buildString {
-        append(if (lifts.isEmpty()) "Бег" else splitName(program).replaceFirstChar { it.uppercase() })
-        if (d.accents.isNotEmpty() && lifts.isNotEmpty()) append(" — " + d.accents.joinToString(", ") { it.ru.lowercase() })
-    }
+    val name = if (lifts.isEmpty()) "Бег" else splitName(program).replaceFirstChar { it.uppercase() }
     FitTitle(titleText(name), style = T.title(32.sp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOfNotNull(
-            aimTitle(profile.aim),
-            if (lifts.isNotEmpty()) "зал ${lifts.size}× в неделю" else null,
-            if (runs.isNotEmpty()) "бег ${runs.size}× в неделю" else null,
-            "до ${profile.sessionMinutes} мин",
-        ).forEach { tag ->
-            Text(tag, style = T.body(12.sp, FontWeight.SemiBold), modifier = Modifier.clip(RoundedCornerShape(50)).background(F.c.surface2).padding(horizontal = 10.dp, vertical = 5.dp))
-        }
+    // One line of facts: they stood as four pills, which read as buttons.
+    fun times(n: Int) = "$n ${Ru.plural(n, "раз", "раза", "раз")} в неделю"
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            Ru.glue(
+                listOfNotNull(
+                    if (lifts.isNotEmpty()) "Зал ${times(lifts.size)}" else null,
+                    if (runs.isNotEmpty()) (if (lifts.isEmpty()) "Бег " else "бег ") + times(runs.size) else null,
+                ).joinToString(", ") + ". Тренировка до ${profile.sessionMinutes} мин.",
+            ),
+            style = T.body(16.sp),
+        )
+        if (d.accents.isNotEmpty() && lifts.isNotEmpty()) Text("Акцент: ${d.accents.joinToString(", ") { it.ru.lowercase() }}.", style = T.secondary(15.sp))
     }
     Column(Modifier.scale(0.96f + 0.04f * t.value), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (lifts.isNotEmpty()) {
@@ -607,8 +604,7 @@ private fun ResultStep(d: ProfileDraft) {
             used.forEach { tpl -> SessionCard(tpl) }
         }
         if (runs.isNotEmpty()) {
-            SectionLabel("Бег")
-            FCard(gap = 6.dp) {
+            Section("Бег", gap = 6.dp) {
                 Text("${runs.size} ${Ru.plural(runs.size, "пробежка", "пробежки", "пробежек")} в неделю", style = T.body(16.sp, FontWeight.ExtraBold))
                 Text(runs.groupingBy { runKind(it.kind) }.eachCount().entries.joinToString(", ") { (k, n) -> if (n > 1) "$k ×$n" else k }, style = T.secondary(14.sp))
                 profile.runGoal?.let { Text("Цель: ${it.meters} м за ${Ru.clock(it.seconds)}", style = T.secondary(14.sp)) }
@@ -642,14 +638,14 @@ private fun SessionCard(tpl: forma.core.plan.Template) {
                         "${tpl.slots.sumOf { it.sets }} ${Ru.plural(tpl.slots.sumOf { it.sets }, "подход", "подхода", "подходов")}",
                     style = T.secondary(13.sp),
                 )
-                Text(if (open) "Скрыть упражнения" else "Упражнения ›", style = T.body(13.sp, FontWeight.SemiBold).copy(color = F.c.accent))
+                Text(if (open) "Скрыть упражнения" else "Показать упражнения", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.accent))
             }
         }
         if (open) tpl.slots.forEach { s ->
             Hairline()
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Text(forma.core.model.Catalog.find(s.exerciseId)?.name ?: s.exerciseId, style = T.body(14.sp), modifier = Modifier.weight(1f))
-                Text("${s.sets} × ${s.repMin}–${s.repMax}", style = T.secondary(13.sp))
+                Text("${s.sets}×${s.repMin}–${s.repMax}", style = T.secondary(13.sp))
             }
         }
     }
@@ -658,8 +654,7 @@ private fun SessionCard(tpl: forma.core.plan.Template) {
 /** The week day by day, and the gym and running days set by hand if wanted. */
 @Composable
 private fun SummaryWeek(d: ProfileDraft, program: Program) {
-    SectionLabel("Неделя")
-    FCard(gap = 0.dp) {
+    Section("Неделя", gap = 0.dp) {
         (1..7).forEach { day ->
             val sessions = program.week.on(day)
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

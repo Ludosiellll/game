@@ -311,9 +311,9 @@ class SupabaseFriendsApi(private val client: SupabaseClient, private val ensureS
 
 /** Human text for a failed friends call. */
 fun describeFriends(e: Throwable): String = when {
-    e is NotSignedInException -> "Войди в облако — друзья работают через него."
+    e is NotSignedInException -> "Друзья работают через облако. Войди в него."
     e is io.github.jan.supabase.exceptions.RestException && (e.statusCode == 404 || e.error.contains("PGRST202")) ->
-        "Друзья ещё не включены на сервере: нужно применить миграцию friends в проекте Supabase."
+        "Друзья пока не работают, на сервере их ещё не включили."
     e is io.github.jan.supabase.exceptions.RestException && e.error.contains("not friends") -> "Вы больше не друзья."
     e is io.github.jan.supabase.exceptions.RestException && e.error.contains("not visible") -> "Этот человек больше не открыт для всех."
     e is io.github.jan.supabase.exceptions.RestException && e.error.contains("cannot write") -> "Написать нельзя: человек закрыл профиль или заблокировал переписку."

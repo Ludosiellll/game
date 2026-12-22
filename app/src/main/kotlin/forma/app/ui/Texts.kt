@@ -35,11 +35,11 @@ object Texts {
         }
     }
 
-    /** "3 × 8 · 80 кг". */
+    /** "3×8 · 80 кг". */
     fun prescription(ex: Exercise, p: forma.core.strength.Prescription): String = when {
-        ex.load == LoadKind.TIMED -> "${p.sets} × ${p.reps} с"
+        ex.load == LoadKind.TIMED -> "${p.sets}×${p.reps} с"
         p.calibrate || p.weight == null -> "${p.sets} ${Ru.plural(p.sets, "подход", "подхода", "подходов")}, вес подбираем"
-        else -> "${p.sets} × ${p.reps}${if (p.top) "+" else ""} · ${weight(ex, p.weight!!)}"
+        else -> "${p.sets}×${p.reps} · ${load(ex, p.weight!!)}"
     }
 
     /** The exercise's place in the day. */
@@ -54,7 +54,7 @@ object Texts {
         // «в начале», not «первым»: most days have two main lifts (squat and bench), and the second is not first.
         forma.core.strength.SlotRole.MAIN -> "идёт в начале, пока силы свежие."
         forma.core.strength.SlotRole.SECONDARY -> "идёт после главного."
-        forma.core.strength.SlotRole.ACCESSORY -> "идёт в конце" + if (ex.compound) " и добирает подходы." else ": усталость ему почти не мешает."
+        forma.core.strength.SlotRole.ACCESSORY -> "идёт в конце" + if (ex.compound) " и добавляет мышцам работы." else ": усталость ему почти не мешает."
     }
 
     /** "Работают: грудь · немного трицепс, плечи" (one helper muscle reads right too: «спина · немного бицепс»). */
@@ -76,12 +76,18 @@ object Texts {
             else -> "свой вес"
         }
         LoadKind.TIMED -> ""
-        // Dumbbells: the weight of one, two of them ("20 кг ×2").
-        else -> "${Ru.kg(w)} кг" + if (ex?.perHand == true) " ×2" else ""
+        // Dumbbells: the weight of one, said so («20 кг ×2» read as twenty done twice next to sets and reps).
+        else -> "${Ru.kg(w)} кг${hand(ex)}"
     }
 
+    /** What a number of kilos of this exercise is held in: nothing said for a bar or a machine. */
+    fun hand(ex: Exercise?): String = if (ex?.perHand == true && ex.load == LoadKind.EXTERNAL) " в каждой руке" else ""
+
+    /** [weight] beside sets and reps or in a table, short: «по 20 кг» for dumbbells. */
+    fun load(ex: Exercise?, w: Double): String = if (hand(ex).isEmpty()) weight(ex, w) else "по ${Ru.kg(w)} кг"
+
     /**
-     * A weight with its reps: "80 кг × 5", "+10 кг × 8"; dumbbells "по 20 кг × 10" (not "20 кг ×2 × 10"); a hold in
+     * A weight with its reps: "80 кг × 5", "+10 кг × 8"; dumbbells "по 20 кг × 10"; a hold in
      * seconds, "30 с". [reps]: one number or a row of them ("10, 10, 9").
      */
     fun weightReps(ex: Exercise?, w: Double, reps: String): String = when {
@@ -92,9 +98,9 @@ object Texts {
 
     fun weightReps(ex: Exercise?, w: Double, reps: Int): String = weightReps(ex, w, reps.toString())
 
-    /** A one-rep estimate to half a kilo; dumbbells per hand, as [weight] says them ("30 кг ×2"). */
+    /** A one-rep estimate to half a kilo; of one dumbbell where there are two ([hand] or the caption says so). */
     fun oneRm(ex: Exercise?, e1rm: Double): String =
-        "${Ru.kg((e1rm * 2).roundToInt() / 2.0)} кг" + if (ex?.perHand == true && ex.load == LoadKind.EXTERNAL) " ×2" else ""
+        "${Ru.kg((e1rm * 2).roundToInt() / 2.0)} кг"
 
     /**
      * A one-rep estimate as the weight to put on: for a lift with the body, the estimate less the share of the body it moves
@@ -125,11 +131,11 @@ object Texts {
             HoldReason.NEAR_MISS -> "Почти получилось. Снова ${target(ex, o.weight, o.reps)}."
             HoldReason.FIRST_MISS -> "Повторов не хватило. Снова ${target(ex, o.weight, o.reps)}."
             HoldReason.FEWER_SETS -> "Сделаны не все подходы. Снова ${target(ex, o.weight, o.reps)}."
-            HoldReason.LIGHTER -> "Вес был легче плана. Снова ${target(ex, o.weight, o.reps)}. Нет такого веса в зале? Поставь шаг веса: «План» → упражнение."
+            HoldReason.LIGHTER -> "Вес был легче плана. Снова ${target(ex, o.weight, o.reps)}. Нет такого веса в зале? Поменяй шаг веса в «Плане»."
             HoldReason.CONSOLIDATE -> "Всё сделано, но на пределе. Снова ${target(ex, o.weight, o.reps)}."
             HoldReason.NOT_THE_WEIGHT -> "Меньший вес не помог. Оставляем ${target(ex, o.weight, o.reps)}."
-            HoldReason.STOPPED_EARLY -> "Запас ещё был, а повторов меньше плана. Снова ${target(ex, o.weight, o.reps)}, сделай все повторы."
-            HoldReason.INTRO -> "В первую неделю цикла недобор не в счёт. Снова ${target(ex, o.weight, o.reps)}."
+            HoldReason.STOPPED_EARLY -> "Силы ещё были, а повторов меньше плана. Снова ${target(ex, o.weight, o.reps)}."
+            HoldReason.INTRO -> "Повторов меньше плана, но в первую неделю цикла это не считается. Снова ${target(ex, o.weight, o.reps)}."
             HoldReason.AT_TOP -> "Это максимум по плану, держим ${target(ex, o.weight, o.reps)}. Хочешь расти дальше? Замени на вариант сложнее."
             HoldReason.TAPER -> "Перед днём цели подходов меньше, вес тот же. После него продолжим с ${target(ex, o.weight, o.reps)}."
             HoldReason.TEST -> "Проверка максимума засчитана. Дальше прежний план: ${target(ex, o.weight, o.reps)}."
@@ -163,13 +169,13 @@ object Texts {
         }
         o is RunOutcome.Same && plan != null && plan.workSeconds / 60 < o.minutes ->
             "Короткая пробежка длительность не меняет. Обычная " +
-                (if (plan.type == forma.core.run.RunType.LONG) "длинная" else "лёгкая") + " — ${o.minutes} мин."
+                (if (plan.type == forma.core.run.RunType.LONG) "длинная" else "лёгкая") + " по-прежнему ${o.minutes}\u00A0мин."
         else -> run(o)
     }
 
     private fun run(o: RunOutcome): String = when (o) {
         is RunOutcome.StageUp -> when (o.ladder) {
-            "walk" -> "Следующая тренировка: неделя ${o.to / 3 + 1}, №${o.to % 3 + 1}. Бега становится больше."
+            "walk" -> "Дальше неделя ${o.to / 3 + 1}, тренировка ${o.to % 3 + 1}. Бега становится больше."
             "intervals" -> "Интервалы получились. В следующий раз чуть сложнее."
             "goal" -> "Отрезки получились. Следующий шаг: ${o.to + 1} из ${forma.core.run.RunPlan.goalLadderSize}."
             else -> "Темповый бег получился. В следующий раз чуть сложнее."
@@ -184,33 +190,33 @@ object Texts {
             if (o.split) "Темповый был слишком тяжёлым. В следующем те же минуты, но кусками короче: ${o.reps} × $m мин."
             else "Темповый получился. Следующий: ${o.reps} × $m мин."
         }
-        is RunOutcome.LighterWeek -> "Лёгкая неделя: тренировка короче, шаг тот же."
+        is RunOutcome.LighterWeek -> "Лёгкая неделя: тренировка короче, сложность прежняя."
         is RunOutcome.TempoPace ->
-            if (o.softer) "Темповый бег был очень тяжёлым, и темп не держался. Теперь темповые пробежки на ${o.seconds} с/км спокойнее."
-            else if (o.seconds > 0) "Темповый бег дался легко и в темпе. Теперь темп всего на ${o.seconds}\u00A0с/км спокойнее расчётного."
-            else "Темповый бег дался легко и в темпе. Темп снова как по расчёту."
+            if (o.softer) "Темповый бег был очень тяжёлым, и темп не держался. Теперь темповые пробежки на ${o.seconds}\u00A0с/км спокойнее."
+            else if (o.seconds > 0) "Темповый бег дался легко и в темпе. Дальше он будет чуть быстрее."
+            else "Темповый бег дался легко и в темпе. Темп снова обычный."
         RunOutcome.TooFastRepeat -> "Отрезки были заметно быстрее нужного. Повторим этот шаг, держи время круга или темп на км."
-        RunOutcome.TooFast -> "Отрезки были быстрее нужного, поэтому шаг вперёд только один. Держи время круга."
-        is RunOutcome.OwnScale -> "Лёгкий бег ты обычно оцениваешь на тяжесть ${5 + o.offset}–${6 + o.offset} из 10, хотя она должна быть до 5. " +
-            "У тебя своя шкала, поэтому границы тяжести для тебя на ${o.offset} выше."
+        RunOutcome.TooFast -> "Отрезки были быстрее нужного, поэтому прибавим понемногу. Держи время круга."
+        is RunOutcome.OwnScale -> "Лёгкий бег ты обычно оцениваешь на ${5 + o.offset}–${6 + o.offset} из 10 вместо 5. " +
+            "Теперь план учитывает это и не облегчает бег зря."
         is RunOutcome.EasyPaces ->
             if (o.to > o.from) "Пять из шести последних лёгких пробежек прошли заметно быстрее лёгкого темпа, и было легко. " +
-                "Теперь темпы быстрее: форма ${Ru.one(o.from)} → ${Ru.one(o.to)}."
+                "Теперь темпы быстрее."
             else "Пять из шести последних лёгких пробежек шли медленнее лёгкого темпа, и было тяжело. " +
-                "Теперь темпы спокойнее: форма ${Ru.one(o.from)} → ${Ru.one(o.to)}."
-        RunOutcome.TooSlow -> "Отрезки были медленнее нужного больше чем на 3 %. Шаг вперёд будет, когда темп начнёт держаться, даже если тяжело."
+                "Теперь темпы спокойнее."
+        RunOutcome.TooSlow -> "Отрезки были медленнее нужного. Усложним, когда темп начнёт держаться."
         RunOutcome.PaceUnknown -> "Темп не измерен: кругов нет. На стадионе жми «Круг» на каждой линии."
-        is RunOutcome.LoopShorter -> "Круг по GPS около ${o.loop} м, а в настройках ${o.set} м. Круги посчитаны по ${o.loop} м. " +
-            "Поставь длину круга, и план будет по настоящему кругу."
-        is RunOutcome.TestDoubtful -> "Контрольный дал бы форму ${Ru.one(o.vdot)}, слишком далеко от твоей. Похоже на опечатку или сбой, поэтому он не засчитан. Следующий контрольный через две недели."
+        is RunOutcome.LoopShorter -> "По GPS круг около ${o.loop}\u00A0м, а в настройках ${o.set}\u00A0м. Круги посчитаны по GPS. " +
+            "Поставь настоящую длину, и план пересчитается."
+        is RunOutcome.TestDoubtful -> "Результат контрольного слишком далёк от твоих тренировок. Похоже на опечатку или сбой, поэтому он не засчитан. Следующий через две недели."
         RunOutcome.TestNotCounted -> "Круги пропущены, а время не вписано, поэтому контрольный не засчитан. Следующий через две недели."
         is RunOutcome.TestFromPart ->
             if (o.finished && o.capped) "Первые ${o.meters} м темп держался (${Ru.clock(o.seconds)}), потом сильно упал. Форма посчитана с учётом этого."
             else if (o.finished) "Первые ${o.meters} м темп держался (${Ru.clock(o.seconds)}), потом упал. Форма посчитана по ним."
-            else if (o.kept) "Контрольный не добежан в темпе до конца. Первые ${o.meters} м темп держался (${Ru.clock(o.seconds)}), форма прежняя. Полный контрольный через две недели."
-            else if (o.capped) "Контрольный не добежан в темпе до конца. Первые ${o.meters} м темп держался (${Ru.clock(o.seconds)}), потом сильно упал. Полный контрольный через две недели."
-            else "Контрольный не добежан в темпе до конца. Первые ${o.meters} м темп держался (${Ru.clock(o.seconds)}), форма посчитана по ним. Полный контрольный через две недели."
-        is RunOutcome.TestStopped -> "В темпе получилось только ${o.meters} м, меньше половины контрольного или трёх минут. Он не засчитан, темпы прежние. Следующий контрольный через две недели."
+            else if (o.kept) "Темпа хватило не до конца. Первые ${o.meters} м темп держался (${Ru.clock(o.seconds)}), форма прежняя. Полный контрольный через две недели."
+            else if (o.capped) "Темпа хватило не до конца. Первые ${o.meters} м темп держался (${Ru.clock(o.seconds)}), потом сильно упал. Полный контрольный через две недели."
+            else "Темпа хватило не до конца. Первые ${o.meters} м темп держался (${Ru.clock(o.seconds)}), форма посчитана по ним. Полный контрольный через две недели."
+        is RunOutcome.TestStopped -> "В темпе получилось только ${o.meters}\u00A0м, для контрольного этого мало. Он не засчитан, темпы прежние. Следующий через две недели."
         RunOutcome.Graduated -> "Получилось 30 минут бега без остановки. Дальше обычные пробежки и темп."
         is RunOutcome.Longer -> "Следующая пробежка этого типа: ${o.minutes} мин."
         is RunOutcome.Shorter -> "Было тяжело, следующая будет короче: ${o.minutes} мин."
@@ -226,14 +232,14 @@ object Texts {
             else "Форма чуть ниже, темпы чуть спокойнее."
         }
         is RunOutcome.TestTime -> "Контрольный: ${o.meters} м за ${Ru.clock(o.seconds)}."
-        RunOutcome.TestNext -> "Забег из двух частей получился. Следующая тяжёлая тренировка — контрольный забег целиком."
+        RunOutcome.TestNext -> "Забег из двух частей получился. В следующий тяжёлый день контрольный забег целиком."
         is RunOutcome.EstChanged ->
-            if (o.to > o.from) "Тяжёлые пробежки идут с запасом, темпы теперь чуть быстрее. Форма по тренировкам: ${Ru.one(o.from)} → ${Ru.one(o.to)}."
-            else "Было слишком тяжело, темпы теперь спокойнее во всех пробежках. Форма по тренировкам: ${Ru.one(o.from)} → ${Ru.one(o.to)}."
+            if (o.to > o.from) "Тяжёлые пробежки идут с запасом, темпы теперь чуть быстрее."
+            else "Было слишком тяжело, темпы теперь спокойнее во всех пробежках."
         is RunOutcome.RepPace -> "Отрезки ты держишь с запасом. Дальше ${Ru.pace(o.to)} на км вместо ${Ru.pace(o.from)}."
         RunOutcome.TrialEarned -> "По тренировкам ты уже рядом с целью. Контрольный забег будет в следующий тяжёлый день. Не хочешь? Скажи тренеру «без контрольного»."
-        RunOutcome.AheadOfPaces -> "Третью тяжёлую тренировку подряд темп даётся легче, чем задуман. Похоже, форма выросла. Следующая тяжёлая тренировка — контрольный."
-        RunOutcome.GoalReached -> "Цель достигнута. Можно поставить новую в профиле."
+        RunOutcome.AheadOfPaces -> "Три тяжёлые тренировки подряд темп даётся легко. Похоже, форма выросла. В следующий тяжёлый день будет контрольный забег."
+        RunOutcome.GoalReached -> "Цель достигнута. Новую можно поставить в «Ещё → Цель, дни и данные»."
         RunOutcome.TrialLater -> "Забег из двух частей получился. Контрольный бывает не чаще раза в три недели, до него закрепляем."
     }
 

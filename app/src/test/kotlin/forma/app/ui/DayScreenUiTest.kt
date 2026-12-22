@@ -104,18 +104,20 @@ class DayScreenUiTest {
             }
         }
         settle()
-        compose.onNodeWithText("Чт").performScrollTo().performClick()
+        compose.onAllNodesWithText("Чт")[0].performScrollTo().performClick()
         settle()
         assertEquals(Screen.Day(monday.plusDays(3).toEpochDay()), nav.current)
         compose.onNodeWithText("Четверг").assertExists()
         // The hard run of the day: the trial is due, and Monday is two days after Saturday's legs — so it falls on Thursday.
         compose.onAllNodesWithText("Контрольный", substring = true)[0].assertExists()
         // The run first (the hard run before the gym), then the gym: each with its own why.
-        compose.onAllNodesWithText("Зачем")[0].performScrollTo()
+        compose.onNodeWithText("Почему так").performScrollTo().performClick()
+        // The run's own words come once its workout is read from the database.
+        compose.waitUntil(10_000) { settle(); compose.onAllNodesWithText("Что даёт телу").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Что даёт телу").performScrollTo()
         compose.onAllNodesWithText("Что дальше")[0].performScrollTo()
         compose.onRoot().captureRoboImage("build/shots/carbon-day.png")
-        compose.onNodeWithText("Почему в этот день", ignoreCase = true).performScrollTo()
+        compose.onNodeWithText("Почему в этот день").performScrollTo()
         compose.onNodeWithText("Тяжёлый бег — в день верха", substring = true).performScrollTo()
         compose.onRoot().captureRoboImage("build/shots/carbon-day-why.png")
     }
@@ -156,9 +158,9 @@ class DayScreenUiTest {
         }
         settle()
         compose.onNodeWithText("Сегодня").assertExists()
-        compose.onNodeWithText("Сделано: Свободный бег").assertExists()
+        compose.onNodeWithText("Сделано вместо плановой").assertExists()
         compose.onNodeWithText("перешла на следующий тяжёлый день", substring = true).assertExists()
-        compose.onNodeWithText("Как прошло — разбор", ignoreCase = true).assertExists()
+        compose.onNodeWithText("Разбор пробежки", ignoreCase = true).assertExists()
         compose.onRoot().captureRoboImage("build/shots/carbon-day-done-other.png")
     }
 
@@ -193,11 +195,11 @@ class DayScreenUiTest {
         val repo = repo()
         runBlocking { repo.updateSettings { it.copy(loopSeen = forma.app.data.LoopSeen(205, 230)) } }
         show(repo) { TodayScreen() }
-        compose.onNodeWithText("Круг стадиона по GPS — около 205 м").performScrollTo().assertExists()
+        compose.onNodeWithText("По GPS круг около 205\u00A0м").performScrollTo().assertExists()
         compose.onNodeWithText("Поставить 205\u00A0м").performScrollTo().performClick()
         compose.waitUntil(10_000) { settle(); runBlocking { repo.store.profileNow()!!.lapMeters } == 205 }
         assertEquals(205, runBlocking { repo.store.profileNow()!!.lapMeters })
-        compose.onAllNodesWithText("Круг стадиона по GPS", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("По GPS круг", substring = true).assertCountEquals(0)
     }
 
     @Test fun aDoneRunShowsOnTheMainScreenAsItWasRun() {
@@ -211,7 +213,7 @@ class DayScreenUiTest {
         compose.onAllNodesWithText("Темповый", substring = true)[0].assertExists()
         compose.onAllNodesWithText("Темп цели ·", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("перешла на следующий тяжёлый день", substring = true).assertCountEquals(0)
-        compose.onNodeWithText("Как прошло — разбор", ignoreCase = true).assertExists()
+        compose.onNodeWithText("Разбор пробежки", ignoreCase = true).assertExists()
         compose.onRoot().captureRoboImage("build/shots/carbon-day-done.png")
     }
 
@@ -261,6 +263,7 @@ class DayScreenUiTest {
         settle()
         compose.onNodeWithText("Четверг").assertExists()
         compose.onRoot().captureRoboImage("build/shots/carbon-day-large.png")
+        compose.onNodeWithText("Почему так").performScrollTo().performClick()
         compose.onNodeWithText("Что даёт телу").performScrollTo()
         compose.onRoot().captureRoboImage("build/shots/carbon-day-large2.png")
     }
@@ -305,7 +308,7 @@ class DayScreenUiTest {
         show(withRace(repo(), monday)) { TodayScreen() }
         compose.onNodeWithText("Забег сегодня", ignoreCase = true).performScrollTo()
         // Monday's planned hard run is the race: one start, in its card.
-        compose.onNodeWithText("Старт — в её карточке", substring = true).assertExists()
+        compose.onNodeWithText("Начни её в карточке", substring = true).assertExists()
         compose.onAllNodesWithText("К старту").assertCountEquals(0)
         compose.onNodeWithText("Забег · 1500 м").assertExists()
         compose.onRoot().captureRoboImage("build/shots/carbon-race-day.png")
@@ -320,11 +323,10 @@ class DayScreenUiTest {
         // The advice is worked out from the day as it stands: it comes a moment after the plan.
         compose.waitUntil(10_000) {
             settle()
-            compose.onAllNodesWithText("Порядок", ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Сначала бег, потом зал").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onRoot().captureRoboImage("build/shots/carbon-day-order.png")
-        compose.onNodeWithText("Порядок", ignoreCase = true).performScrollTo()
-        compose.onNodeWithText("Сначала бег, потом зал.").assertExists()
+        compose.onNodeWithText("Сначала бег, потом зал").performScrollTo()
         compose.onNodeWithText("руки и спину бег почти не утомляет", substring = true).assertExists()
         compose.onRoot().captureRoboImage("build/shots/carbon-day-order.png")
     }

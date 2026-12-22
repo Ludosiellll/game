@@ -16,6 +16,7 @@ import forma.core.model.Profile
 import forma.core.model.RunFocus
 import forma.core.model.RunGoal
 import forma.core.model.RunLevel
+import forma.core.plan.PlannedSession
 import forma.core.plan.SessionKind
 import forma.core.run.RunOutcome
 import forma.core.run.RunPlan
@@ -162,6 +163,10 @@ class WeekDoneRepoTest {
         assertEquals("16 окт", soonDay(LocalDate.of(2026, 10, 16), LocalDate.of(2026, 10, 1)))
         // A run done on a pause day is said, not hidden behind the pause.
         val run = WorkoutEntity(epochDay = monday.toEpochDay(), kind = Kind.RUN, templateId = null, title = "Свободный бег", startedAt = 0, status = Status.DONE)
+        // A moved run taken out of the day: the gym after it keeps its tick.
+        val gymDone = run.copy(id = 7, kind = Kind.LIFT)
+        val both = DayItem(monday, listOf(PlannedSession(SessionKind.RUN_QUALITY), PlannedSession(SessionKind.LIFT, "a")), listOf(gymDone), onDay = mapOf(1 to gymDone))
+        assertEquals("сделано", dayState(both.without(0), monday.plusDays(1)))
         assertEquals("пауза, сделано вне плана", dayState(DayItem(monday, emptyList(), listOf(run), paused = true), monday.plusDays(1)))
         assertEquals("пауза", dayState(DayItem(monday, emptyList(), emptyList(), paused = true), monday.plusDays(1)))
     }
@@ -169,7 +174,7 @@ class WeekDoneRepoTest {
     @Test fun aShortEasyRunSaysItMovesNoLength() {
         val st = RunState(runs = 6, walkStage = -1, easyMinutes = 50)
         val short = RunPlan.easy(st.copy(easyMinutes = 30))
-        assertEquals("Короткая пробежка длительность не меняет. Обычная лёгкая — 50 мин.", Texts.run(RunOutcome.Same(50), plan = short))
+        assertEquals("Короткая пробежка длительность не меняет. Обычная лёгкая по-прежнему 50\u00A0мин.", Texts.run(RunOutcome.Same(50), plan = short))
         assertEquals("Длительность пока прежняя: 50 мин.", Texts.run(RunOutcome.Same(50), plan = RunPlan.easy(st)))
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -419,10 +420,12 @@ class ScreensShotTest {
         }
         settle()
         val first = forma.core.model.Catalog[t.slots.first().exerciseId].name
+        compose.onNodeWithTag("session:${t.title}").performScrollTo().performClick()
+        settle()
         compose.onAllNodesWithText(first)[0].performScrollTo()
         settle()
         compose.onRoot().captureRoboImage("build/shots/carbon-planrows.png")
-        compose.onAllNodesWithText("Добавлено тобой", substring = true)[0].performScrollTo()
+        compose.onAllNodesWithText("добавлено тобой", substring = true)[0].performScrollTo()
         settle()
         compose.onRoot().captureRoboImage("build/shots/carbon-planadded.png")
         compose.onAllNodesWithText(first)[0].performScrollTo().performClick()
@@ -480,7 +483,7 @@ class ScreensShotTest {
         compose.onAllNodesWithText("до контрольного забега", substring = true)[0].performScrollTo()
         settle()
         compose.onRoot().captureRoboImage("build/shots/carbon-goalpath.png")
-        compose.onNodeWithText("Подробнее о беге ›").performScrollTo().performClick()
+        compose.onNodeWithText("Подробнее о беге").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("Контрольные").performScrollTo()
         settle()

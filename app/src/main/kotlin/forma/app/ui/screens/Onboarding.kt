@@ -230,11 +230,11 @@ class ProfileDraft(p: Profile, blankBody: Boolean = false) {
     /** About oneself: birth year and weight are needed, height and resting pulse may stay empty. */
     val aboutProblem: String? get() = when {
         birthYear.isBlank() -> "Впиши год рождения."
-        birthYearBad -> "Год рождения — четыре цифры, например 2008."
+        birthYearBad -> "Год рождения: четыре цифры, например 2008."
         weight.isBlank() -> if (aim.lifts) "Впиши вес: по нему подберём первые веса в зале." else "Впиши вес: по нему считаем, сколько калорий ты тратишь."
-        weightBad -> "Вес — от 30 до 250 кг."
-        heightBad -> "Рост — от 120 до 230 см, или оставь поле пустым."
-        restingHrBad -> "Пульс в покое — от 30 до 110 ударов, или оставь поле пустым."
+        weightBad -> "Вес от 30 до 250 кг."
+        heightBad -> "Рост от 120 до 230 см. Или оставь поле пустым."
+        restingHrBad -> "Пульс в покое от 30 до 110 ударов. Или оставь поле пустым."
         else -> null
     }
 
@@ -326,16 +326,16 @@ fun BodyFields(d: ProfileDraft, onboarding: Boolean) {
         NumberField(d.birthYear, { d.birthYear = it.filter(Char::isDigit) }, "Год рождения", modifier = Modifier.weight(1f), keyboard = KeyboardType.Number, placeholder = "2005")
         NumberField(d.weight, { d.weight = it }, "Вес", "кг", Modifier.weight(1f), placeholder = "70")
     }
-    if (d.birthYearBad) BadHint("Год рождения — четыре цифры, например 2008.")
-    if (d.weightBad) BadHint("Вес — от 30 до 250 кг.")
-    NumberField(d.height, { d.height = it.filter(Char::isDigit) }, if (onboarding) "Рост — для калорий и ИМТ (необязательно)" else "Рост", "см", keyboard = KeyboardType.Number, placeholder = "178")
-    if (d.heightBad) BadHint("Рост — от 120 до 230 см, или оставь поле пустым.")
+    if (d.birthYearBad) BadHint("Год рождения: четыре цифры, например 2008.")
+    if (d.weightBad) BadHint("Вес от 30 до 250 кг.")
+    NumberField(d.height, { d.height = it.filter(Char::isDigit) }, if (onboarding) "Рост, для расчёта калорий (необязательно)" else "Рост", "см", keyboard = KeyboardType.Number, placeholder = "178")
+    if (d.heightBad) BadHint("Рост от 120 до 230 см. Или оставь поле пустым.")
     NumberField(
         d.restingHr, { d.restingHr = it.filter(Char::isDigit) },
-        if (onboarding) "Пульс утром в покое — для калькулятора пульса (необязательно)" else "Пульс в покое — для калькулятора пульса",
+        if (onboarding) "Пульс утром в покое (необязательно)" else "Пульс в покое, для калькулятора",
         "уд/мин", keyboard = KeyboardType.Number, placeholder = "60",
     )
-    if (d.restingHrBad) BadHint("Пульс в покое — от 30 до 110 ударов, или оставь поле пустым.")
+    if (d.restingHrBad) BadHint("Пульс в покое от 30 до 110 ударов. Или оставь поле пустым.")
 }
 
 /**
@@ -374,7 +374,7 @@ fun GearPicker(d: ProfileDraft, goal: forma.core.model.LiftGoal? = null) {
         // The gym goal's lift that cannot be done at home: said before saving, with what to do about it.
         goal?.let { forma.core.model.Catalog.find(it.exerciseId) }?.takeIf { !d.gear.fits(it, d.pullupBar) }?.let { ex ->
             Text(
-                "Твоя цель в зале — «${ex.name}», а дома его не сделать. Цель можно оставить и делать это упражнение в зале " +
+                "Твоя цель в зале «${ex.name}», а дома это упражнение не сделать. Цель можно оставить и делать это упражнение в зале " +
                     "или поменять цель на то, что есть дома.",
                 style = T.body(14.sp).copy(color = forma.app.ui.theme.F.c.warn),
             )

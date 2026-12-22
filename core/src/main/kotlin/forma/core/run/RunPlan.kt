@@ -701,8 +701,8 @@ object RunPlan {
         return t.copy(
             segments = segments,
             title = "Забег · $name",
-            note = "Твой забег: $name за ${Ru.clock(goal.seconds)}. Разминка 12 минут. $STRIDES_NOTE Первую половину беги " +
-                "ровно, в темпе цели. Вторую — на сколько хватит сил. После финиша впиши время с табло.",
+            note = "$name за ${Ru.clock(goal.seconds)}. Разминка 12\u00A0минут. $STRIDES_NOTE Первую половину беги ровно в темпе цели, " +
+                "вторую на сколько хватит сил. После финиша впиши время с табло.",
         )
     }
 
@@ -1353,7 +1353,7 @@ object RunPlan {
 
     /** «27 мин на всю пробежку, это 110 % самой длинной за месяц»: one run's [cap] on [day] and what it comes from ([singleRunCap]). */
     fun capWords(state: RunState, day: Long, cap: Int): String =
-        "$cap\u00A0мин на всю пробежку, " + (if (state.longestRecent(day) != null) "это 110\u00A0% самой длинной за месяц" else "пока пробежек за месяц нет")
+        "$cap\u00A0мин на всю пробежку, " + (if (state.longestRecent(day) != null) "это на 10\u00A0% больше самой длинной за месяц" else "пока пробежек за месяц нет")
 
     /**
      * A hard run of the coach's own making ([custom], on a stadium of [lapMeters]) within the cap of one run on [day], as
@@ -1444,7 +1444,7 @@ object RunPlan {
         val off = breakDays(state, day) ?: return null
         val weeks = off / 7
         val gap = if (weeks >= 2) Ru.weeks(weeks) else Ru.days(off)
-        return "Перерыв $gap. Сегодня короче и спокойнее."
+        return "Перерыв $gap, поэтому сегодня короче."
     }
 
     /**

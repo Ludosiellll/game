@@ -79,6 +79,14 @@ object Ru {
     /** The same words kept on one line: "круг 230 м — 51 с" never leaves "с" alone on the next one. */
     fun nobreak(s: String): String = s.replace(' ', '\u00A0')
 
+    private val UNIT = Regex("(\\d) (?=(?:кг|км|м|с|см|мин|г|раз|раза|%)(?![а-яёА-ЯЁ]))")
+
+    /**
+     * A sentence with every number kept by its unit: «Снова 68 кг × 8» never breaks into «68» and «кг × 8» (22 December,
+     * seen on a narrow phone in outcomes, titles and the coach's answers). Only the spaces inside a quantity are held.
+     */
+    fun glue(s: String): String = s.replace(UNIT, "$1\u00A0").replace(" × ", "\u00A0×\u00A0")
+
     /** A lap time: "52 с" under a minute, "1:44" from a minute up. */
     fun lap(sec: Double): String {
         val s = sec.roundToInt()

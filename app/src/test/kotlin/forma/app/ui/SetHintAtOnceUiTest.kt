@@ -180,16 +180,16 @@ class SetHintAtOnceUiTest {
             }
         }
         settle()
-        assertTrue(texts("без отметки").isEmpty(), "nothing to ask before a set")
+        assertTrue(texts("оставалось в прошлом подходе").isEmpty(), "nothing to ask before a set")
         compose.onNodeWithText("Подход сделан").performClick()
         settle()
         assertNull(setsOf(repo, id).single().rir, "written as it was, with no reserve marked")
-        assertTrue(texts("Прошлый подход без отметки").isNotEmpty(), "the set just done is asked about")
+        assertTrue(texts("оставалось в прошлом подходе").isNotEmpty(), "the set just done is asked about")
         // One tap on the question's own row rates that set, and the next one follows it.
         compose.onNode(hasText("5+") and isSelectable() and hasAnyAncestor(hasTestTag("rate-last"))).performClick()
         settle()
         assertEquals(5, setsOf(repo, id).single().rir)
-        assertTrue(texts("Прошлый подход без отметки").isEmpty(), "asked once")
+        assertTrue(texts("оставалось в прошлом подходе").isEmpty(), "asked once")
         val next = asRated(repo, item, listOf(DoneSet(p.weight!!, p.reps, 5)))
         assertTrue(compose.onAllNodesWithText(Ru.kg(next.weight)).fetchSemanticsNodes().isNotEmpty(), "the next set follows the rating: ${Ru.kg(next.weight)}")
     }

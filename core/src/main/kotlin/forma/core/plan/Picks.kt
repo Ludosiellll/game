@@ -159,7 +159,7 @@ object Picks {
 
     /** Why [ex] cannot stand in a [role] place, or null. */
     private fun unfit(ex: Exercise, role: SlotRole, rules: Rules): String? = unavailable(ex, rules) ?: when {
-        role != SlotRole.ACCESSORY && !ex.compound -> "на одну мышцу, а это место — для многосуставного"
+        role != SlotRole.ACCESSORY && !ex.compound -> "на одну мышцу, а здесь нужно упражнение на несколько"
         else -> null
     }
 
@@ -230,16 +230,16 @@ object Picks {
                     if (liked.any { it.id != planId } || current in dislikes) {
                         val now = swaps[planId] ?: current
                         notes += if (now == planId) {
-                            "Цель — сила: главным на «${pattern.ru.lowercase()}» остаётся «${plan.name}». Остальные места этого движения — по твоему выбору."
+                            "Цель — сила, поэтому на «${pattern.ru.lowercase()}» главным остаётся «${plan.name}». Остальные места этого движения по твоему выбору."
                         } else {
-                            "Цель — сила: главное место на «${pattern.ru.lowercase()}» по выбору не меняю — там «${Catalog[now].name}», ты поставил сам."
+                            "Цель — сила, поэтому на «${pattern.ru.lowercase()}» главным остаётся «${Catalog[now].name}», это замена из плана."
                         }
                     }
                     continue
                 }
                 // Put in by hand, not «не хочу», and the likes of its movement not changed now: the person's own stays.
                 current != planId && planId !in made && current !in dislikes && pattern !in fresh -> {
-                    if (liked.any { it.id != current }) notes += "«${Catalog[current].name}» ты поставил сам — оставил."
+                    if (liked.any { it.id != current }) notes += "«${Catalog[current].name}» остаётся, это твоя замена."
                     continue
                 }
             }
@@ -260,13 +260,13 @@ object Picks {
                     val to = (listOf(plan).filter { it.id !in dislikes && it.id != current && unfit(it, role, rules) == null && it.id !in taken } +
                         listOfNotNull(standIn(Catalog[current], role, rules.novice, taken + dislikes) { it.pattern == pattern && unavailable(it, rules) == null && unfit(it, role, rules) == null }))
                         .firstOrNull()
-                    if (to != null) put(to.id) else notes += "Для «${Catalog[current].name}» не нашлось замены, которая подходит: оставил."
+                    if (to != null) put(to.id) else notes += "Для «${Catalog[current].name}» подходящей замены нет, остаётся."
                 }
                 stale -> put(planId)
             }
             // A like that cannot stand here, said only where the place kept what it had.
             if (planId !in swaps) liked.firstOrNull { unfit(it, role, rules) != null }?.let { l ->
-                notes += "«${l.name}» — ${unfit(l, role, rules)}: на месте «${Catalog[current].name}» оставил его."
+                notes += "«${l.name}» — ${unfit(l, role, rules)}. На этом месте остаётся «${Catalog[current].name}»."
             }
         }
         return Result(swaps, notes.distinct())

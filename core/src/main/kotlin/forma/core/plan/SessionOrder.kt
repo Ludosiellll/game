@@ -37,19 +37,23 @@ object SessionOrder {
         val gymLight: Boolean = false,
     )
 
-    /** [runFirst]: the run before the gym; [why]: the reasons; [tips]: what else to do with the day. */
-    data class Advice(val runFirst: Boolean, val why: String, val tips: List<String> = emptyList())
+    /**
+     * [runFirst]: the run before the gym; [why]: the reasons; [tips]: what this day asks for (tired, legs not over the last
+     * session); [options]: how else it can be done, for the one who looks for it.
+     */
+    data class Advice(val runFirst: Boolean, val why: String, val tips: List<String> = emptyList(), val options: List<String> = emptyList())
 
     fun advise(d: Day): Advice {
         val gymFirstWanted = d.emphasis == Emphasis.GYM
         val names = d.legNames.take(2).joinToString(", ")
         val tips = mutableListOf<String>()
+        val options = mutableListOf<String>()
         val (runFirst, why) = when (d.run) {
-            Run.RACE, Run.TRIAL -> true to (if (d.run == Run.RACE) "Сегодня забег." else "Сегодня контрольный забег — проверка формы.") +
-                " Бег на результат делай первым, пока силы свежие. Зал после — коротко и легко" + (if (d.legs != Legs.NONE) ", без ног." else ".")
+            Run.RACE, Run.TRIAL -> true to (if (d.run == Run.RACE) "Сегодня забег." else "Сегодня контрольный забег.") +
+                " Беги на свежие силы, зал после него короткий и лёгкий" + (if (d.legs != Legs.NONE) ", без ног." else ".")
             Run.HARD -> when {
                 d.legs == Legs.HEAVY && gymFirstWanted ->
-                    false to "Зал для тебя важнее, поэтому сначала ноги${paren(names)}. После них тяжёлый бег в полную силу не выйдет. Беги по самочувствию, отрезки можно сократить."
+                    false to "Зал для тебя важнее, поэтому сначала ноги${paren(names)}. Тяжёлый бег после них по самочувствию, отрезки можно сократить."
                 d.legs == Legs.HEAVY ->
                     true to "После ног${paren(names)} отрезки не получатся. А ноги после бега слабеют совсем немного, веса в зале подстроятся сами."
                 gymFirstWanted ->
@@ -64,34 +68,34 @@ object SessionOrder {
                 true to "Длинная пробежка для тебя важнее, поэтому сначала она, спокойно. Зал после: " +
                     if (d.legs == Legs.HEAVY) "в упражнениях на ноги оставляй на 1–2 повтора больше запаса." else "как обычно."
             } else {
-                false to "Зал — на свежие силы. Длинную пробежку после беги спокойно: ей свежесть не так важна."
+                false to "Сначала зал на свежие силы, длинная пробежка после него спокойно."
             }
             Run.EASY -> false to if (d.legs == Legs.HEAVY) {
-                "Ноги${paren(names)} — на свежие силы. Лёгкий бег после — спокойная заминка, он помогает ногам восстановиться."
+                "Ноги${paren(names)} на свежие силы, лёгкий бег после них как заминка."
             } else {
-                "Лёгкий бег после зала — как заминка. А подходы в зале идут в полную силу."
+                "Подходы в зале пойдут в полную силу, лёгкий бег после них как заминка."
             }
         }
         // What else the day asks for.
         when {
-            d.run == Run.HARD && d.legs == Legs.HEAVY -> tips += "Если можешь, разнеси их на 6 часов и больше: утром бег, вечером зал. Тогда оба пойдут в полную силу."
+            d.run == Run.HARD && d.legs == Legs.HEAVY -> tips += "Лучше разнести их на 6\u00A0часов и больше. Утром бег, вечером зал."
             d.run == Run.HARD && !runFirst -> tips += "Перед бегом разминайся дольше: 12–15 минут трусцой и 3–4 коротких ускорения."
-            d.run == Run.HARD && d.legs == Legs.NONE -> tips += "Хочешь сначала зал — можно: руки и спина ноги не утомляют. Тогда подходы не до отказа, а перед бегом разминайся дольше."
-            d.run == Run.EASY && d.legs != Legs.HEAVY -> tips += "Можно и наоборот: 10–15 минут лёгкого бега перед залом как разминка."
+            d.run == Run.HARD && d.legs == Legs.NONE -> options += "Можно и сначала зал, если подходы не до отказа. Перед бегом тогда разминайся дольше."
+            d.run == Run.EASY && d.legs != Legs.HEAVY -> options += "Можно и наоборот: 10–15 минут лёгкого бега перед залом как разминка."
             d.run == Run.LONG && !runFirst && d.legs == Legs.HEAVY -> tips += "После ног длинная пробежка может идти тяжелее. Сбавь темп, это нормально."
-            d.run == Run.RACE || d.run == Run.TRIAL -> tips += "Можно и перенести зал на завтра — результат важнее."
+            d.run == Run.RACE || d.run == Run.TRIAL -> options += "Зал можно перенести на завтра."
         }
         if (d.legsHeavyFrom != null && d.run != Run.EASY && d.run != Run.LONG) {
             tips += "Ноги ещё не отошли после тренировки ${d.legsHeavyFrom}. Разминайся дольше, отрезки — по самочувствию."
         }
         if (d.fatigue == Fatigue.TIRED) tips += when {
             d.run == Run.RACE || d.run == Run.TRIAL -> "Сейчас много усталости. После бега на результат зал сегодня лучше пропустить."
-            d.run == Run.HARD && !runFirst -> "Сейчас много усталости. Зал — первым, а тяжёлый бег сегодня лучше заменить лёгким."
-            d.run == Run.HARD -> "Сейчас много усталости: «Свежесть» ниже твоей линии отдыха. Главное сегодня — бег. Зал после сделай короче, последние упражнения можно пропустить."
-            else -> "Сейчас много усталости. Главное — зал. Лёгкий бег сократи до 20 минут или пропусти: отдых важнее."
+            d.run == Run.HARD && !runFirst -> "Сейчас много усталости. После зала тяжёлый бег лучше заменить лёгким."
+            d.run == Run.HARD -> "Сейчас много усталости. Главное сегодня бег, последние упражнения в зале можно пропустить."
+            else -> "Сейчас много усталости. Лёгкий бег сократи до 20\u00A0минут или пропусти."
         }
-        if (d.gymLight) tips += "Зал сегодня лёгкий, так что порядок не так важен: бегу он почти не помешает."
-        return Advice(runFirst, why, tips)
+        if (d.gymLight) options += "Зал сегодня лёгкий, так что порядок не так важен: бегу он почти не помешает."
+        return Advice(runFirst, why, tips, options)
     }
 
     /**
@@ -100,11 +104,11 @@ object SessionOrder {
      */
     fun afterFirst(d: Day, runDone: Boolean): String? = when {
         !runDone && d.legs == Legs.HEAVY && d.run != Run.EASY && d.run != Run.LONG ->
-            "Ноги уже сделаны, так что тяжёлый бег — по самочувствию. Разминайся дольше, отрезки можно сократить. Темп — не быстрее плана."
+            "Ноги сделаны, поэтому тяжёлый бег по самочувствию. Разминайся дольше, отрезки можно сократить."
         !runDone && d.run == Run.EASY -> "Зал сделан. Теперь лёгкий бег как заминка: спокойно, чтобы можно было говорить."
         runDone && d.legs == Legs.HEAVY && d.run != Run.EASY ->
-            "Бег сделан. В упражнениях на ноги оставляй на 1 повтор больше запаса: после бега ноги слабее. Веса подстроятся сами."
-        runDone && (d.run == Run.RACE || d.run == Run.TRIAL) -> "Бег на результат позади. Зал сегодня — коротко и легко, или перенеси его на завтра."
+            "После бега ноги слабее. В упражнениях на ноги держи запас на 1\u00A0повтор больше."
+        runDone && (d.run == Run.RACE || d.run == Run.TRIAL) -> "Забег сделан. Зал сегодня короткий и лёгкий, или перенеси его на завтра."
         else -> null
     }
 

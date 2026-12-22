@@ -64,10 +64,10 @@ object RunReview {
 
     /** A free run after the fact: as hard as it felt. */
     private fun freeBody(rpe: Int?): String = when {
-        rpe == null -> "Спокойный бег работает как лёгкий: строит выносливость. Быстрый — как тяжёлая тренировка."
-        rpe >= 8 -> "По тяжести — как тяжёлая тренировка. Тренирует скорость и выносливость, но и утомляет так же."
-        rpe >= 6 -> "Бег средней тяжести. Выносливость тренирует сильнее лёгкого, но и утомляет больше."
-        else -> "Спокойный бег — как лёгкий. Строит выносливость и почти не утомляет."
+        rpe == null -> "Спокойный бег работает как лёгкий, быстрый как тяжёлая тренировка."
+        rpe >= 8 -> "По тяжести — как тяжёлая тренировка."
+        rpe >= 6 -> "Бег средней тяжести, утомляет сильнее лёгкого."
+        else -> "Спокойный бег, почти не утомляет."
     }
 
     private fun how(r: Run, goal: RunGoal?): Item? {
@@ -94,7 +94,7 @@ object RunReview {
             val fast = judged.count { it.verdict == -1 }
             val slow = judged.count { it.verdict == 1 }
             val parts = mutableListOf("Круги отрезков: $on из ${judged.size} в темпе" + listOfNotNull(
-                fast.takeIf { it > 0 }?.let { "быстрее — $it" }, slow.takeIf { it > 0 }?.let { "медленнее — $it" },
+                fast.takeIf { it > 0 }?.let { "быстрее $it" }, slow.takeIf { it > 0 }?.let { "медленнее $it" },
             ).joinToString(", ").let { if (it.isEmpty()) "." else ", $it." })
             val target = w.segments.firstOrNull { it.kind == SegmentKind.WORK && it.lapSec != null }
             val repLaps = r.laps.filter { it.rep != null }
@@ -109,10 +109,8 @@ object RunReview {
             if (byRep.size >= 2) {
                 val drift = byRep.last() - byRep.first()
                 parts += when {
-                    drift > 1.0 -> "Последний отрезок медленнее первого на ${Ru.one(drift)} с на круге. В следующий раз " +
-                        "держи время круга с самого начала."
-                    drift < -1.0 -> "Последний отрезок быстрее первого на ${Ru.one(-drift)} с на круге. Силы оставались, " +
-                        "можно бежать ровнее с самого начала."
+                    drift > 1.0 -> "Последний отрезок медленнее первого на ${Ru.one(drift)} с на круге. Первый беги чуть спокойнее."
+                    drift < -1.0 -> "Последний отрезок быстрее первого на ${Ru.one(-drift)} с на круге. Беги ровнее с самого начала."
                     else -> "Отрезки ровные, разница меньше секунды на круге."
                 }
                 if (drift > 1.0) tone = minOf(tone, 0)
@@ -167,7 +165,7 @@ object RunReview {
             // Not run in pace to the end: what was held from the start is the measure.
             Item(
                 "Как прошла пробежка",
-                "Контрольный не добежан в темпе до конца: $hm м за ${Ru.clock(hs)} от старта. Следующий начни чуть спокойнее.",
+                "Темп держался $hm м за ${Ru.clock(hs)}. Следующий контрольный начни чуть спокойнее.",
                 0,
             )
         }
@@ -187,7 +185,7 @@ object RunReview {
             else "До цели ${Ru.clock(goal.seconds)} — ещё ${if (gap < 60) "$gap с" else Ru.clock(gap)}."
         }
         // Faded: the stretch held from the start says more of the form than the whole time (3 above it at most).
-        if (held != null) parts += "Первые ${held.first} м темп держался (${Ru.clock(held.second)}), потом упал, и темпы посчитаны с учётом этого."
+        if (held != null) parts += "Первые ${held.first} м темп держался (${Ru.clock(held.second)}), темпы посчитаны с учётом этого."
         val laps = r.laps.filter { it.rep != null }
         if (laps.size >= 4) {
             val half = laps.size / 2

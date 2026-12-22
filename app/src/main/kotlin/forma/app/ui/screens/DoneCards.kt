@@ -60,9 +60,9 @@ fun doneShort(ex: Exercise?, sets: List<SetEntity>): String {
     val weights = sets.map { it.weight }.distinct()
     val reps = sets.map { it.reps }
     return when {
-        weights.size == 1 && reps.distinct().size == 1 -> "${sets.size}×${reps.first()} · ${Texts.weight(ex, weights.first())}"
-        weights.size == 1 -> "${reps.joinToString(", ")} · ${Texts.weight(ex, weights.first())}"
-        else -> "${sets.size} подх. · до ${Texts.weight(ex, weights.max())}"
+        weights.size == 1 && reps.distinct().size == 1 -> "${sets.size}×${reps.first()} · ${Texts.load(ex, weights.first())}"
+        weights.size == 1 -> "${reps.joinToString(", ")} · ${Texts.load(ex, weights.first())}"
+        else -> "${sets.size} подх. · до ${Texts.load(ex, weights.max()).removePrefix("по ")}"
     }
 }
 
@@ -107,7 +107,7 @@ fun DoneRunDetails(w: WorkoutEntity) {
     val run by produceState<RunEntity?>(null, w.id) { value = repo.db.runs().get(w.id) }
     val lapOwn = repo.store.profile.collectAsState(initial = null).value?.lapMeters
     run?.let { r -> NumText(runResult(r, lapOwn), style = T.number(14.sp, FontWeight.Bold).copy(color = F.c.text)) }
-    GhostButton("Как прошло — разбор", { nav.push(Screen.HistoryItem(w.id)) }, Modifier.fillMaxWidth(), height = 48.dp)
+    GhostButton("Разбор пробежки", { nav.push(Screen.HistoryItem(w.id)) }, Modifier.fillMaxWidth(), height = 48.dp)
 }
 
 /**
@@ -141,7 +141,7 @@ fun OffPlanCard(w: WorkoutEntity, forDay: LocalDate?) {
                 "  " + when {
                     forDay == null -> "Вне плана"
                     // Done ahead of its day: that day counts it done.
-                    forDay.toEpochDay() > w.epochDay -> "Заранее — за ${dayShort(forDay.dayOfWeek).lowercase()}"
+                    forDay.toEpochDay() > w.epochDay -> "Заранее, за ${dayShort(forDay.dayOfWeek).lowercase()}"
                     else -> "Вместо пропущенной ${onDayShort(forDay.dayOfWeek)}"
                 },
                 color = if (lift) F.c.strength else F.c.endurance,

@@ -93,7 +93,7 @@ class OwnWeekUiTest {
         settle()
         compose.onNodeWithContentDescription("Бег, понедельник").assertIsOn()
         compose.onRoot().captureRoboImage("build/shots/carbon-ownweek.png")
-        compose.onNodeWithText("Сохранить и пересчитать план").performScrollTo().performClick()
+        compose.onNodeWithText("Сохранить").performScrollTo().performClick()
         settle()
         val p = runBlocking { repo.store.profileNow()!! }
         assertEquals(setOf(1, 2, 4, 6), p.runDays)
@@ -106,7 +106,7 @@ class OwnWeekUiTest {
         val repo = open()
         val before = runBlocking { repo.store.programNow()!! }.week
         compose.onNodeWithContentDescription("Бег, вторник").performScrollTo().assertIsOn()
-        compose.onNodeWithText("Сохранить и пересчитать план").performScrollTo().performClick()
+        compose.onNodeWithText("Сохранить").performScrollTo().performClick()
         settle()
         val p = runBlocking { repo.store.profileNow()!! }
         assertEquals(null, p.gymDays)
@@ -125,7 +125,7 @@ class OwnWeekUiTest {
         settle()
         compose.onNodeWithContentDescription("Бег, понедельник").performClick()
         settle()
-        compose.onNodeWithText("Сохранить и пересчитать план").performScrollTo().performClick()
+        compose.onNodeWithText("Сохранить").performScrollTo().performClick()
         settle()
         val p = runBlocking { repo.store.profileNow()!! }
         assertEquals(null, p.gymDays)

@@ -97,12 +97,12 @@ class WarmupStridesUiTest {
 
     @Test fun inAStrideTheScreenSaysWhichAndHowLong() {
         at(500)
-        assertTrue(texts("Ускорение 1 из 4 · ещё 10 с").isNotEmpty(), "${texts("Ускор")}")
+        assertTrue(texts("Ускорение 1 из 4 · ещё 10\u00A0с").isNotEmpty(), "${texts("Ускор")}")
     }
 
     @Test fun betweenStridesItSaysWhenTheNextComes() {
         at(520)
-        assertTrue(texts("Трусца · ускорение 2 из 4 через 20 с").isNotEmpty(), "${texts("Ускор")} ${texts("ускор")}")
+        assertTrue(texts("Трусца · ускорение 2 из 4 через 20\u00A0с").isNotEmpty(), "${texts("Ускор")} ${texts("ускор")}")
     }
 
     @Test fun beforeTheStridesNothingAboutThemButSoon() {

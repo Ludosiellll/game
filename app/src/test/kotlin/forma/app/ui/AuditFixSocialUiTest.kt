@@ -167,7 +167,7 @@ class AuditFixSocialUiTest {
         // A new profile shown to all: no advice that the friends' switch hides the training.
         ui = FriendsUi(me = FriendMe("", "K7QM4XZ2", shareActivity = true, listed = true), fresh = true)
         settle()
-        assertTrue(compose.onAllNodesWithText("выключи «Тренировки и прогресс»", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Отключить можно ниже", substring = true).fetchSemanticsNodes().isEmpty())
     }
 
     /** sharing-toggles-race: two switches tapped before the server answers both count, in the order tapped. */

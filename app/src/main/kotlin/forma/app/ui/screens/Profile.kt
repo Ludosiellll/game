@@ -79,7 +79,7 @@ fun ProfileScreen() {
     }
     val copiedFrom = program?.copiedFrom
     ScrollScreen {
-        TopBar("Цель, дни и данные", "План пересчитается, прогресс в упражнениях останется", onBack = { nav.back() })
+        TopBar("Цель, дни и данные", onBack = { nav.back() })
         if (copiedFrom != null) {
             FCard(gap = 8.dp) {
                 Text("Сейчас ты тренируешься по программе друга ($copiedFrom)", style = T.title(18.sp))
@@ -121,7 +121,7 @@ fun ProfileScreen() {
             }
         }
         if (d.raceShown) {
-            SectionLabel("Недавний забег на время (необязательно)", Modifier.padding(top = 6.dp))
+            SectionLabel("Недавний забег (необязательно)", Modifier.padding(top = 6.dp))
             RaceFields(d, "Время недавнего забега")
         }
         RunGoalPicker(d)
@@ -133,7 +133,8 @@ fun ProfileScreen() {
         BodyFields(d, onboarding = false)
         // Why the button is grey, right above it: only the fields on the screen are checked.
         d.problem?.let { Text(it, style = T.secondary(13.sp).copy(color = F.c.bad)) }
-        PrimaryButton("Сохранить и пересчитать план", {
+        Text("План пересчитается. Веса и прогресс в упражнениях останутся.", style = T.secondary(14.sp))
+        PrimaryButton("Сохранить", {
             if (copiedFrom != null) confirmCopied = true else save()
         }, Modifier.fillMaxWidth().padding(top = 6.dp), enabled = d.anyDay && d.fieldsOk)
     }
@@ -145,7 +146,7 @@ fun ProfileScreen() {
             text = {
                 Text(
                     "Сейчас ты занимаешься по программе друга. После сохранения её не будет. Если цель и дни те же, вернётся твоя программа " +
-                        "с её днями и заменами. Если поменял, план соберётся по новым. Прогресс в упражнениях сохранится.",
+                        "с её днями и заменами. Если они другие, план соберётся заново. Прогресс в упражнениях сохранится.",
                     style = T.secondary(14.sp),
                 )
             },
@@ -206,7 +207,7 @@ fun WeekGrid(d: ProfileDraft, planGym: Set<Int>, planRun: Set<Int>) {
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             androidx.compose.foundation.layout.Spacer(Modifier.width(44.dp))
-            DAY_SHORT.forEach { Text(it, style = T.secondary(12.sp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f)) }
+            DAY_SHORT.forEach { Text(it, style = T.secondary(13.sp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f)) }
         }
         if (aim.lifts) {
             DayRow("Зал", gym, F.c.strength) { day ->
@@ -229,8 +230,8 @@ fun WeekGrid(d: ProfileDraft, planGym: Set<Int>, planRun: Set<Int>) {
         listOfNotNull(
             if (aim.lifts) "зал ${Ru.plural(g, "раз", "раза", "раз").let { "$g $it" }}" else null,
             if (aim.runs) "бег ${Ru.plural(r, "раз", "раза", "раз").let { "$r $it" }}" else null,
-            if (both > 0) "вместе — ${Ru.plural(both, "день", "дня", "дней").let { "$both $it" }}" else null,
-            "отдых — ${Ru.plural(rest, "день", "дня", "дней").let { "$rest $it" }}",
+            if (both > 0) "вместе ${Ru.plural(both, "день", "дня", "дней").let { "$both $it" }}" else null,
+            "отдых ${Ru.plural(rest, "день", "дня", "дней").let { "$rest $it" }}",
         ).joinToString(" · ").replaceFirstChar { it.uppercase() },
         style = T.secondary(13.sp).copy(color = if (rest == 0) F.c.warn else F.c.text2),
     )

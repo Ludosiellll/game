@@ -417,7 +417,7 @@ object TrainingReport {
             }
             appendLine("- ${name(id)}$planned: $done")
             summary?.reports?.firstOrNull { it.exerciseId == id }?.let { r ->
-                appendLine("  - Итог: ${Texts.outcome(r.outcome, ex)}" + (r.e1rm?.let { " Расчётный максимум ${Texts.oneRm(ex, it)}." } ?: "") + if (r.record) " Рекорд!" else "")
+                appendLine("  - Итог: ${Texts.outcome(r.outcome, ex)}" + (r.e1rm?.let { " Расчётный максимум ${Texts.oneRm(ex, it)}${Texts.hand(ex)}." } ?: "") + if (r.record) " Рекорд!" else "")
             }
         }
         summary?.let { appendLine("- Всего: ${it.sets} подх., объём ${Ru.kg(it.volumeKg)} кг.") }

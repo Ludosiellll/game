@@ -31,6 +31,7 @@ import forma.app.ui.components.FCard
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.NumText
 import forma.app.ui.components.PrimaryButton
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.StatTile
 import forma.app.ui.theme.F
@@ -59,7 +60,7 @@ fun LiftDoneScreen(workoutId: Long) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile("Время", "${summary.minutes}", Ru.plural(summary.minutes, "минута", "минуты", "минут"), F.c.text, Modifier.weight(1f))
             StatTile("Подходы", "${summary.sets}", Ru.plural(summary.sets, "рабочий", "рабочих", "рабочих"), F.c.text, Modifier.weight(1f))
-            StatTile("Поднято", Ru.one(summary.volumeKg / 1000), "тонны", F.c.strength, Modifier.weight(1f))
+            StatTile("Поднято", Ru.one(summary.volumeKg / 1000), "тонны", F.c.text, Modifier.weight(1f))
         }
         val records = summary.reports.filter { it.record }
         // The body weight the session's estimates were made with (the profile's, as the engine reads it).
@@ -76,7 +77,7 @@ fun LiftDoneScreen(workoutId: Long) {
                     // A lift with the body: what is added to it, as «Прогресс» says it — «Подтягивания: около 112 кг на
                     // 1 раз» read as 112 kg on the belt. The name alone until the body weight is read.
                     val line = when {
-                        ex?.load != LoadKind.BODYWEIGHT_PLUS -> "${r.name}: около ${Texts.oneRm(ex, r.e1rm ?: 0.0)} на 1 раз"
+                        ex?.load != LoadKind.BODYWEIGHT_PLUS -> "${r.name}: около ${Texts.oneRm(ex, r.e1rm ?: 0.0)}${Texts.hand(ex)} на 1 раз"
                         body != null -> "${r.name}: ${Texts.oneRm(ex, r.e1rm ?: 0.0, body)} на 1 раз"
                         else -> r.name
                     }
@@ -95,13 +96,12 @@ fun LiftDoneScreen(workoutId: Long) {
             val once = rows.map { r -> r.report?.let { Texts.outcome(it.outcome, Catalog.find(it.exerciseId)) } }
                 .distinct().singleOrNull()?.takeIf { rows.size > 1 }
             if (rows.isNotEmpty()) {
-                SectionLabel("Сделано")
-                FCard(gap = 0.dp) {
+                Section("Сделано", gap = 0.dp) {
                     rows.forEachIndexed { i, row ->
                         if (i > 0) Hairline()
                         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(row.name, style = T.body(15.sp, FontWeight.Bold))
-                            row.sets?.let { NumText(it, style = T.number(15.sp)) }
+                            Text(row.name, style = T.body(16.sp, FontWeight.Bold))
+                            row.sets?.let { NumText(it, style = T.number(16.sp, FontWeight.SemiBold)) }
                             val r = row.report
                             if (r != null && once == null) OutcomeLine(Texts.outcome(r.outcome, Catalog.find(r.exerciseId)), Texts.tone(r.outcome))
                         }
@@ -110,20 +110,23 @@ fun LiftDoneScreen(workoutId: Long) {
                 once?.let { line -> OutcomeLine(line, rows.firstNotNullOfOrNull { it.report }?.let { Texts.tone(it.outcome) } ?: 0) }
             }
         }
-        // No «Нагрузка тренировки: 345. Это твоя оценка × минуты…» here: the number is in «История», how it adds up in «Прогресс».
+        // No «Нагрузка тренировки: 345. Это твоя оценка × минуты…» here: how the load adds up is in «Прогресс».
         CoachReviewCard(workout.id, workout.title, java.time.LocalDate.ofEpochDay(workout.epochDay))
         NextToday { nav.tab(Screen.Today) }
     }
 }
 
-/** One exercise of the summary: its name, its sets in a row (null for a report without sets) and its report. */
-private class DoneRow(val name: String, val sets: String?, val report: SlotReport?)
+/**
+ * One exercise of the summary: its name, its sets in a row (null for a report without sets), its report, and the sets
+ * themselves for the history.
+ */
+internal class DoneRow(val name: String, val sets: String?, val report: SlotReport?, val done: List<SetEntity> = emptyList())
 
 /**
  * The exercises done, in the order of the day, each with its report. A report has no position: it goes to the first row
  * of its exercise that has none yet (an exercise done twice is judged by its first). A report with no sets comes last.
  */
-private fun doneRows(sets: List<SetEntity>, plan: LiftPlan?, reports: List<SlotReport>): List<DoneRow> {
+internal fun doneRows(sets: List<SetEntity>, plan: LiftPlan?, reports: List<SlotReport>): List<DoneRow> {
     val byPosition = sets.groupBy { it.position }
     val order = plan?.items?.filter { it.position in byPosition }?.map { it.position to it.name }.orEmpty() +
         byPosition.keys.filter { p -> plan?.items?.none { it.position == p } != false }
@@ -133,20 +136,20 @@ private fun doneRows(sets: List<SetEntity>, plan: LiftPlan?, reports: List<SlotR
         val done = byPosition.getValue(position)
         val i = reports.indices.firstOrNull { !taken[it] && reports[it].exerciseId == done.first().exerciseId }
         if (i != null) taken[i] = true
-        DoneRow(name, setsLine(done), i?.let { reports[it] })
+        DoneRow(name, setsLine(done), i?.let { reports[it] }, done)
     }
     return rows + reports.indices.filter { !taken[it] }.map { DoneRow(reports[it].name, null, reports[it]) }
 }
 
 /** What changes next time, under the exercise's sets: grey, with an arrow only for a step up or down. */
 @Composable
-private fun OutcomeLine(text: String, tone: Int) {
+internal fun OutcomeLine(text: String, tone: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (tone != 0) Icon(
             if (tone > 0) Ic.up else Ic.down, null,
             tint = if (tone > 0) F.c.good else F.c.warn, modifier = Modifier.padding(top = 2.dp).size(16.dp),
         )
-        Text(text, style = T.secondary(14.sp), modifier = Modifier.weight(1f))
+        Text(Ru.glue(text), style = T.secondary(14.sp), modifier = Modifier.weight(1f))
     }
 }
 

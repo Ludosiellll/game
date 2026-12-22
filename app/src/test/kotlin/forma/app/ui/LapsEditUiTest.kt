@@ -74,11 +74,11 @@ class LapsEditUiTest {
         }
         settle()
         // The editor is closed until asked for: most runs need nothing put right.
-        compose.onNodeWithText("Поправить круги ›").performScrollTo().performClick()
+        compose.onNodeWithText("Поправить круги").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("5 · 2:21").performScrollTo().performClick()
         settle()
-        compose.onNodeWithText("Это 2 круга — разделить").performScrollTo().performClick()
+        compose.onNodeWithText("Разделить на 2 круга").performScrollTo().performClick()
         settle()
         val summary = AppJson.decodeFromString(RunSummary.serializer(), runBlocking { repo.db.workouts().get(id)!!.summaryJson!! })
         assertEquals(listOf(76.0, 75.0, 77.0, 64.0, 70.5, 70.5, 80.0, 74.0), summary.laps.map { it.seconds })
@@ -106,7 +106,7 @@ class LapsEditUiTest {
             }
         }
         settle()
-        compose.onNodeWithText("Поправить круги ›").performScrollTo().performClick()
+        compose.onNodeWithText("Поправить круги").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("2 · 1:35").performScrollTo().performClick()
         settle()

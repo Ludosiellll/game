@@ -22,15 +22,14 @@ object GoalRisk {
     fun week(runGoal: RunGoal?, liftGoal: LiftGoal?, liftName: String?, runs: Int, lifts: Int, goalLiftDays: Int? = null): String? {
         val out = mutableListOf<String>()
         if (runGoal != null && runs == 0) {
-            out += "Цель по бегу (${runGoalWords(runGoal)}) останется без бега: за 2–3 недели без бега форма падает примерно на 7 %, " +
-                "к 2–3 месяцам — на 15 %. Если бегать некогда, лучше оставить 2 пробежки в неделю: форму они удержат, хоть к цели и не приблизят."
+            out += "Цель по бегу (${runGoalWords(runGoal)}) останется без бега, за 2–3\u00A0недели форма упадёт примерно на 7\u00A0%. Удержат её 2 пробежки в неделю."
         } else if (runGoal?.middleDistance == true && runs == 1) {
-            out += "Одна пробежка в неделю для ${runGoal.meters} м — мало: в неё не уместить и отрезки в темпе цели, и лёгкий бег, прогресс почти встанет. Минимум — 2."
+            out += "Одна пробежка в неделю — мало для ${runGoal.meters} м, прогресс почти встанет. Нужны хотя бы 2."
         }
         if (liftGoal != null && liftName != null) {
             if (lifts == 0) {
-                out += "Цель в зале (${liftGoalWords(liftGoal, liftName)}) останется без тренировок: сила через несколько недель начнёт уходить. " +
-                    "Если некогда, одна силовая в неделю с тяжёлым подходом удержит силу, хоть к цели и не приблизит."
+                out += "Цель в зале (${liftGoalWords(liftGoal, liftName)}) останется без тренировок, через несколько недель сила начнёт уходить. " +
+                    "Удержит её одна силовая в неделю с тяжёлым подходом."
             } else if (goalLiftDays == 0) {
                 out += "В новой неделе нет тренировки с упражнением цели (${liftGoalWords(liftGoal, liftName)}): к ней не приблизиться."
             }
@@ -41,35 +40,33 @@ object GoalRisk {
     /** The goal's lift taken out of the plan, or swapped for another ([to]) — at [left] places it stays in. */
     fun liftGone(g: LiftGoal, name: String, left: Int, to: String? = null): String? {
         if (left > 0) return null
-        return "На «$name» стоит цель в зале (${Ru.kg(g.kg)} кг): " + (if (to != null) "после замены на «$to» " else "без него ") +
-            "в плане её не тренировать. Если упражнение не подходит — " + (if (to != null) "поставь цель на «$to» после замены." else "лучше заменить его похожим и перенести цель.")
+        return (if (to != null) "После замены цель в зале «$name» ${Ru.kg(g.kg)} кг не на чем тренировать. Потом поставь новую на «$to»."
+        else "Без «$name» цель в зале ${Ru.kg(g.kg)} кг не на чем тренировать. Лучше замени его похожим и перенеси цель.")
     }
 
     /** Fewer sets of the goal's lift than the goal's plan has ([from] → [to]). */
     fun liftCut(g: LiftGoal, name: String, from: Int, to: Int): String? {
         if (to >= from) return null
-        return "Меньше подходов «$name» — медленнее к цели ${Ru.kg(g.kg)} кг: сила растёт от количества тяжёлых подходов. " +
-            "Если тренировка слишком длинная, лучше убрать подход у второстепенного упражнения."
+        return "Меньше подходов «$name», медленнее к цели ${Ru.kg(g.kg)} кг. Если тренировка длинная, лучше убери подход у второстепенного упражнения."
     }
 
     /** The goal's lift moved to reps of [repMin] and more: no longer heavy work, the max grows slower. */
     fun liftReps(g: LiftGoal, name: String, repMin: Int): String? {
         if (repMin <= 6) return null
-        return "Повторы от $repMin у «$name» — это уже не тяжёлая работа: максимум растёт медленнее всего от лёгких подходов. " +
-            "Для цели ${Ru.kg(g.kg)} кг оставь хотя бы в одной тренировке 3–6 повторов."
+        return "С повторами от $repMin максимум «$name» растёт медленнее. Для цели ${Ru.kg(g.kg)} кг оставь 3–6\u00A0повторов хотя бы в одной тренировке."
     }
 
     /** Shorter rests between the goal lift's sets ([sec]). */
     fun liftRest(g: LiftGoal, name: String, sec: Int): String? {
         if (sec >= 120) return null
-        return "Отдых меньше 2 минут между тяжёлыми подходами «$name» — следующие подходы выйдут слабее, к цели ${Ru.kg(g.kg)} кг медленнее. Для силы — 2–3 минуты и больше."
+        return "С отдыхом меньше 2\u00A0минут следующие подходы «$name» выйдут слабее. Для цели ${Ru.kg(g.kg)} кг отдыхай 2–3\u00A0минуты и больше."
     }
 
     /** The goal lift's working weight down [from] → [to] by a tenth or more. */
     fun liftDown(g: LiftGoal, name: String, from: Double, to: Double): String? {
         if (from <= 0 || to >= from * 0.9) return null
         val pct = ((1 - to / from) * 100).toInt()
-        return "Вес «$name» ниже на $pct % — это откат от цели ${Ru.kg(g.kg)} кг на несколько недель. Если тяжело из-за усталости, лучше «Так себе» сегодня или лёгкая неделя: вес останется."
+        return "Вес «$name» ниже на $pct\u00A0%, это отложит цель ${Ru.kg(g.kg)} кг на несколько недель. Если дело в усталости, лучше «Так себе» или лёгкая неделя."
     }
 
     /**
@@ -81,9 +78,8 @@ object GoalRisk {
         val out = mutableListOf<String>()
         if (runGoal != null && runDaysToDate != null) {
             if (runDaysToDate in 0 until days) {
-                out += "Пауза накроет день забега (${runGoalWords(runGoal)}, через ${runDaysToDate} ${Ru.plural(runDaysToDate, "день", "дня", "дней")}): " +
-                    "в плане его не будет. " + if (runDaysToDate > 0) "Если забег в силе — пауза на ${runDaysToDate} ${Ru.plural(runDaysToDate, "день", "дня", "дней")}, до дня перед ним, или перенеси дату забега."
-                    else "Забег сегодня — паузу лучше начать после него или перенести дату забега."
+                out += if (runDaysToDate > 0) "Забег (${runGoalWords(runGoal)}) через ${runDaysToDate} ${Ru.plural(runDaysToDate, "день", "дня", "дней")} попадёт в паузу. Сделай её короче или перенеси дату забега."
+                    else "Забег (${runGoalWords(runGoal)}) сегодня попадёт в паузу. Начни её завтра или перенеси дату забега."
             } else if (days >= 7 && runDaysToDate in 0..(days + 28L)) {
                 out += "До забега (${runGoalWords(runGoal)}) ${runDaysToDate} ${Ru.plural(runDaysToDate, "день", "дня", "дней")}: после паузы на подготовку останется мало времени."
             }
@@ -91,7 +87,7 @@ object GoalRisk {
         if (liftGoal != null && liftDaysToDate != null) {
             val what = liftName?.let { liftGoalWords(liftGoal, it) } ?: "${Ru.kg(liftGoal.kg)} кг"
             if (liftDaysToDate in 0 until days) {
-                out += "Пауза накроет день проверки цели в зале ($what): его не будет, а сила за паузу не вырастет. Лучше пауза короче или дата цели позже."
+                out += "День проверки цели ($what) попадёт в паузу. Сделай её короче или поставь дату позже."
             } else if (days >= 7 && liftDaysToDate in 0..(days + 28L)) {
                 out += "До даты цели в зале ${liftDaysToDate} ${Ru.plural(liftDaysToDate, "день", "дня", "дней")}: паузу лучше короче или дату позже."
             }
@@ -105,13 +101,12 @@ object GoalRisk {
      */
     fun calvesGone(runGoal: RunGoal?): String? {
         runGoal ?: return null
-        return "Икры — главный толчок в беге и защита ахилла, а присед и жим ногами их почти не нагружают. Без них к ${runGoalWords(runGoal)} " +
-            "медленнее и выше риск травмы. Если некогда — оставь 2–3 подхода подъёмов на носки раз в неделю."
+        return "Икры дают толчок в беге, а присед их почти не нагружает. Для цели ${runGoalWords(runGoal)} хватит 2–3\u00A0подходов подъёмов на носки раз в неделю."
     }
 
     /** A race goal set on a week with [runs] runs: none — nothing trains it; one for a middle distance — too little. */
     fun runGoalWithoutRuns(g: RunGoal, runs: Int): String? = when {
-        runs == 0 -> "Сейчас в неделе нет бега: с этой целью план бега не появится, к ней не приблизиться. Верни бег в неделю — скажи «верни бег» или в «Ещё → Цель, дни и данные»."
+        runs == 0 -> "Бега в неделе сейчас нет, поэтому к цели не приблизиться. Скажи «верни бег» или добавь его в «Ещё → Цель, дни и данные»."
         g.middleDistance && runs == 1 -> week(g, null, null, runs, 1)
         else -> null
     }
@@ -122,7 +117,7 @@ object GoalRisk {
      */
     fun liftHeavyGone(g: LiftGoal, name: String, left: List<Pair<Int, Int>>): String? {
         if (left.isEmpty() || left.any { it.second <= 6 }) return null
-        return "У «$name» останется только лёгкая работа (от ${left.minOf { it.first }} повторов): тяжёлых подходов не будет, к цели ${Ru.kg(g.kg)} кг медленнее. " +
-            "Если упражнение мешает в этот день — лучше перенести тяжёлые подходы в другой день, чем убрать."
+        return "У «$name» останется только лёгкая работа от ${left.minOf { it.first }}\u00A0повторов, к цели ${Ru.kg(g.kg)} кг медленнее. " +
+            "Лучше перенеси тяжёлые подходы в другой день."
     }
 }

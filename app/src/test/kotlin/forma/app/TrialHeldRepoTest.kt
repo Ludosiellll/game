@@ -155,7 +155,7 @@ class TrialHeldRepoTest {
             w, RunResult(0.4, 9, 1300, distanceM = 2700.0, laps = laps(w, List(3) { 48.7 })), clock - 1300_000L, emptyList(), day,
         )
         val stop = summary.outcomes.filterIsInstance<RunOutcome.TestStopped>().single()
-        assertTrue("меньше половины" in Texts.run(stop), Texts.run(stop))
+        assertTrue("для контрольного этого мало" in Texts.run(stop), Texts.run(stop))
         assertNull(repo.store.runStateNow().vdot)
     }
 }

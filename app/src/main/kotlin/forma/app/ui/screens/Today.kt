@@ -116,14 +116,13 @@ fun TodayScreen() {
     val afterSick by produceState<String?>(null, today, week, feel, settings) {
         val runs = repo.easyAfterSick(today)
         val lift = repo.liftAfterSick(today)
-        value = if (runs == 0 && !lift || feel == Feel.SICK) null else "После болезни начинаем мягко: " + listOfNotNull(
+        value = if (runs == 0 && !lift || feel == Feel.SICK) null else "После болезни " + listOfNotNull(
             if (runs > 0) "ещё $runs ${Ru.plural(runs, "лёгкая пробежка", "лёгкие пробежки", "лёгких пробежек")}" else null,
-            if (lift) "первая силовая — полегче" else null,
+            if (lift) "первая силовая полегче" else null,
         ).joinToString(", ") + ". Станет хуже, снова отметь «Болею»."
     }
 
     val p = program ?: return
-    val weekNo = ProgramGenerator.programWeek(p, today)
     // The app's own lighter week and one asked of the coach are the gym's too, blocks or not (as the sessions are).
     val deload = ProgramGenerator.isDeloadWeek(p, today) ||
         listOfNotNull(liftState.reactiveDeloadStart, liftState.askedDeloadStart).any { today.toEpochDay() in it until it + 7 }
@@ -152,7 +151,8 @@ fun TodayScreen() {
                 Text(if (F.type.mega) labelText(dateLine(today)) else dateLine(today), style = if (F.type.mega) T.label().copy(color = F.c.text) else T.secondary(13.sp))
                 FitTitle(titleText("Сегодня"), style = T.screenTitle())
             }
-            Text(labelText("Неделя $weekNo"), style = T.label())
+            // The same count as on «План» (22 December: «Неделя 11» here, «Неделя 2 из 4» there).
+            Text(labelText(weekLabel(p, today)), style = T.label())
         }
         if (F.type.mega) {
             // Minimal: how the day looks in plain words under a heavy rule, in place of the three figures.
@@ -176,7 +176,11 @@ fun TodayScreen() {
         val a = active
         // Through the same question as the day's card: one left open on another day is asked about with its date, never
         // opened silently to take today's sets (the audit of November: last Saturday's «Низ · А» got this Saturday's).
-        if (a != null) Banner("Тренировка «${a.title}» не закончена. Продолжить?", F.c.strength, icon = Ic.dumbbell) { startLift(null, false) }
+        // Today's own session left open is gone on with from its card below: the banner said the same thing a second time,
+        // over a card that offered to start it anew (22 December).
+        val openHere = a != null && feel != Feel.SICK && !repo.paused(settings, today) &&
+            todayItem?.planned.orEmpty().any { it.kind == SessionKind.LIFT && sameLift(a, it.templateId!!, today) && todayItem?.doneFor(it) == null && todayItem?.doneLaterFor(it) == null }
+        if (a != null && !openHere) Banner("Тренировка «${a.title}» не закончена. Продолжить?", F.c.strength, icon = Ic.dumbbell) { startLift(null, false) }
         val r = run
         when {
             r == null -> Unit
@@ -188,7 +192,7 @@ fun TodayScreen() {
         }
         deloadText(deload && gym, runCutback, ladder = p.week.days.any { d -> d.sessions.any { it.kind == SessionKind.RUN_QUALITY } })?.let { Banner(it, F.c.warn) }
 
-        WeekStrip(week, today, p.createdEpochDay)
+        WeekStrip(week.withMoved(moved), today, p.createdEpochDay)
 
         // The goal race ahead: how far, what the days before it hold; on its day the start.
         me?.runGoal?.takeIf { it.date != null }?.let { g ->
@@ -281,7 +285,7 @@ fun TodayScreen() {
                 if (feel != Feel.SICK) (order?.ordered(todays) ?: todays).forEach { s ->
                     val light = feel == Feel.LOW
                     if (s.kind == SessionKind.LIFT) {
-                        LiftCard(s, p, today, todayItem?.doneFor(s), light, sick, ahead = todayItem?.doneLaterFor(s)) {
+                        LiftCard(s, p, today, todayItem?.doneFor(s), light, sick, ahead = todayItem?.doneLaterFor(s), open = openHere && sameLift(a!!, s.templateId!!, today)) {
                             scope.launch {
                                 startLift(s.templateId!!, light)
                             }
@@ -320,9 +324,9 @@ fun TodayScreen() {
                 when (zone) {
                     null -> if (loads.isEmpty()) "нет данных" else "копим данные"
                     forma.core.load.LoadStory.Zone.REST -> "нужен отдых"
-                    forma.core.load.LoadStory.Zone.BUILDING -> "идёт нагрузка"
-                    forma.core.load.LoadStory.Zone.BALANCE -> "равновесие"
-                    forma.core.load.LoadStory.Zone.FRESH -> "можно грузиться"
+                    forma.core.load.LoadStory.Zone.BUILDING -> "неделя тяжёлая"
+                    forma.core.load.LoadStory.Zone.BALANCE -> "как обычно"
+                    forma.core.load.LoadStory.Zone.FRESH -> "силы есть"
                     forma.core.load.LoadStory.Zone.DETRAINING -> "долгий отдых"
                 },
                 zoneColor(zone), Modifier.weight(1f).clickable(onClickLabel = "Нагрузка и свежесть") { toProgress(2) },
@@ -359,7 +363,7 @@ fun TodayScreen() {
                     forecast != null && runGoal != null -> goalGap(forecast, runGoal.seconds)
                     forecast != null -> "прогноз"
                     rs != null && !rs.canRunContinuously -> "неделя бега с ходьбой"
-                    else -> trialOn?.let { "тест ${soonDay(it, today)}" } ?: "после первых пробежек"
+                    else -> trialOn?.let { "контрольный ${soonDay(it, today)}" } ?: "после первых пробежек"
                 },
                 F.c.endurance, Modifier.weight(1f).clickable(onClickLabel = "Прогресс бега") { toProgress(1) },
             )
@@ -373,8 +377,6 @@ fun TodayScreen() {
                 if (todays.any { it.kind == SessionKind.LIFT }) "Другая силовая" else "Силовая", { pickTemplate = true }, Modifier.weight(1f),
             )
         }
-        // Not sure what something means or what to do: the coach answers with the person's own training.
-        GhostButton("Спросить тренера", { nav.tab(Screen.Coach()) }, Modifier.fillMaxWidth())
     }
 
     if (pickTemplate) {
@@ -430,8 +432,8 @@ const val SICK_PAUSE_DAYS = 3
  * same week, each alone otherwise; null in an ordinary week. [ladder]: the week holds hard runs, whose ladder step waits.
  */
 fun deloadText(gym: Boolean, runs: Boolean, ladder: Boolean = true): String? = when {
-    gym && runs -> "Лёгкая неделя: в зале вдвое меньше подходов и вес на 10 % легче, пробежки короче. Потом прежние веса."
-    gym -> "Лёгкая неделя: вдвое меньше подходов и вес на 10 % легче. Потом прежние веса."
+    gym && runs -> "Лёгкая неделя: в зале вдвое меньше подходов и вес на 10\u00A0% легче, пробежки короче. Потом прежние веса."
+    gym -> "Лёгкая неделя: вдвое меньше подходов и вес на 10\u00A0% легче. Потом прежние веса."
     runs -> "Лёгкая неделя бега: пробежки короче" + (if (ladder) ", тяжёлые пробежки не усложняются" else "") + "."
     else -> null
 }
@@ -467,6 +469,23 @@ fun soonDay(d: LocalDate, today: LocalDate): String = when (d) {
 @Composable
 private fun Ring(color: Color, size: androidx.compose.ui.unit.Dp = 6.dp) {
     Box(Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).border(1.5.dp, color, androidx.compose.foundation.shape.CircleShape))
+}
+
+/**
+ * The week with the hard run on the day it was moved to ([forma.app.data.TrainingRepository.movedRun], while still to run):
+ * its own day is not missed, the new one has a run ahead.
+ */
+internal fun List<DayItem>.withMoved(m: forma.app.data.MovedRun?): List<DayItem> {
+    if (m == null) return this
+    return map { d ->
+        val at = d.planned.indexOfFirst { it.kind == SessionKind.RUN_QUALITY }
+        when {
+            d.date.toEpochDay() == m.from && at >= 0 -> d.without(at)
+            // Last in the row: what is done of the day is kept by the place of its session.
+            d.date.toEpochDay() == m.to && at < 0 -> d.copy(planned = d.planned + PlannedSession(SessionKind.RUN_QUALITY))
+            else -> d
+        }
+    }
 }
 
 /**
@@ -524,7 +543,7 @@ private fun WeekStrip(week: List<DayItem>, today: LocalDate, since: Long?) {
                         val liftColor = if (isToday) F.c.onAccent else F.c.strength
                         fun kindColor(run: Boolean) = if (run) runColor else liftColor
                         when {
-                            d.paused -> if (d.offPlan.isEmpty()) Text("—", style = T.secondary(11.sp))
+                            d.paused -> if (d.offPlan.isEmpty()) Text("—", style = T.secondary(12.sp))
                             doneAll -> Icon(Ic.check, null, tint = if (isToday) F.c.onAccent else F.c.good, modifier = Modifier.size(12.dp))
                             else -> d.planned.forEach { s ->
                                 when {
@@ -549,7 +568,7 @@ private fun WeekStrip(week: List<DayItem>, today: LocalDate, since: Long?) {
 @Composable
 private fun LiftCard(
     s: PlannedSession, program: Program, today: LocalDate, doneAs: WorkoutEntity?, light: Boolean, sick: Long?, ahead: WorkoutEntity? = null,
-    onStart: () -> Unit,
+    open: Boolean = false, onStart: () -> Unit,
 ) {
     val repo = LocalRepo.current
     val done = doneAs != null
@@ -587,7 +606,7 @@ private fun LiftCard(
             items.take(3).forEach { item ->
                 forma.app.ui.components.Hairline()
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.name, style = T.body(15.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(item.name, style = T.body(15.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f).padding(end = 10.dp), maxLines = 2)
                     NumText(prescriptionShort(item.prescription.sets, item.prescription.reps, item.prescription.weight, item.slot.exerciseId), style = T.number(14.sp, FontWeight.Bold))
                 }
             }
@@ -599,13 +618,13 @@ private fun LiftCard(
         val calib = items.count { it.prescription.calibrate }
         val gentle = items.any { it.prescription.calibrate && it.prescription.rir >= 3 }
         if (calib > 0) Text(
-            if (gentle && items.none { it.prescription.weight != null }) "Первая тренировка: по два подхода, подбираем вес. Начни с подсказанного, " +
-                "стоп, когда можешь ещё 3. Перед началом разомнись 5–10 минут на дорожке или велосипеде."
-            else "Некоторые упражнения у тебя впервые. Начни с подсказанного веса, рабочий подберём после первого подхода.",
+            if (gentle && items.none { it.prescription.weight != null }) "Сегодня подбираем веса, по два подхода. Стоп, когда можешь ещё\u00A03. " +
+                "Перед началом 5–10\u00A0минут на дорожке или велосипеде."
+            else "Есть новые упражнения. Вес для них подберём по первому подходу.",
             style = T.secondary(13.sp),
         )
         PrimaryButton(
-            if (light) "Начать лёгкую тренировку" else "Начать тренировку", onStart, Modifier.fillMaxWidth(),
+            if (open) "Продолжить тренировку" else if (light) "Начать лёгкую тренировку" else "Начать тренировку", onStart, Modifier.fillMaxWidth(),
             color = if (F.type.mega) F.c.accent else F.c.strength, textColor = if (F.type.mega) F.c.onAccent else F.c.onData,
         )
     }
@@ -624,7 +643,7 @@ private fun DoneAhead(w: WorkoutEntity, other: Boolean) {
             style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.good),
         )
     }
-    Text("Засчитано за сегодня. Хочешь, сделай ещё раз вне плана.", style = T.secondary(13.sp))
+    Text("Засчитано за сегодня.", style = T.secondary(13.sp))
 }
 
 fun prescriptionShort(sets: Int, reps: Int, weight: Double?, exerciseId: String): String {
@@ -632,8 +651,9 @@ fun prescriptionShort(sets: Int, reps: Int, weight: Double?, exerciseId: String)
     return when {
         ex?.load == forma.core.model.LoadKind.TIMED -> "$sets×${reps} с"
         weight == null -> "$sets×$reps · подбор"
-        ex?.load == forma.core.model.LoadKind.BODYWEIGHT_PLUS -> if (weight > 0) "$sets×$reps · +${Ru.kg(weight)}" else "$sets×$reps"
-        else -> "$sets×$reps · ${Ru.kg(weight)} кг"
+        // The body alone needs no word here; a belt or help does («+15 кг», «помощь 20 кг»).
+        ex?.load == forma.core.model.LoadKind.BODYWEIGHT_PLUS && weight == 0.0 -> "$sets×$reps"
+        else -> "$sets×$reps · ${forma.app.ui.Texts.load(ex, weight)}"
     }
 }
 
@@ -670,12 +690,7 @@ private fun RunCard(
         if (!other) {
             forma.app.ui.RunHow.short(w).takeIf { it.isNotEmpty() }?.let { Text(it, style = T.body(16.sp, FontWeight.SemiBold)) }
             if (w.note.isNotEmpty()) {
-                var how by androidx.compose.runtime.saveable.rememberSaveable(w.title) { androidx.compose.runtime.mutableStateOf(false) }
-                Text(
-                    if (how) "Скрыть" else "Как бежать ›", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.accent),
-                    modifier = Modifier.clickable(onClickLabel = if (how) "Скрыть" else "Как бежать") { how = !how }.padding(vertical = 2.dp),
-                )
-                if (how) Text(w.note, style = T.secondary(14.sp))
+                forma.app.ui.components.Fold("Как бежать") { Text(w.note, style = T.body(15.sp)) }
             }
         }
         if (doneAs != null) {
@@ -714,11 +729,9 @@ private fun RestCard(
             Text(sessionTitle(s, program), style = T.title(22.sp))
             Text(
                 if (catchUp.easy) {
-                    "Было в плане на ${DAY_ACCUSATIVE[catchUp.plannedOn - 1]}. Сегодня можно только лёгким бегом, " +
-                        "засчитается за ${DAY_ACCUSATIVE[catchUp.plannedOn - 1]}."
+                    "Было в плане на ${DAY_ACCUSATIVE[catchUp.plannedOn - 1]}. Сегодня можно только лёгким бегом."
                 } else {
-                    "Было в плане на ${DAY_ACCUSATIVE[catchUp.plannedOn - 1]}. Можно сделать сегодня вместо отдыха, " +
-                        "завтрашнему плану это не помешает."
+                    "Было в плане на ${DAY_ACCUSATIVE[catchUp.plannedOn - 1]}. Завтрашнему плану не помешает."
                 },
                 style = T.secondary(14.sp),
             )
@@ -761,8 +774,8 @@ internal fun LegsOwedChoice(c: CatchUp.Suggestion, title: String, today: LocalDa
     val after = onDayFull(today.plusDays(2).dayOfWeek)
     val days = c.legsDaysAgo ?: CatchUp.LEGS_OWED
     Text(
-        "$days\u00A0${Ru.plural(days, "день", "дня", "дней")} без тренировки ног: «$title» сегодня, а $tomorrow лёгкий бег" +
-            (if (c.moveOk) " или тяжёлый $after" else "") + ".",
+        "$days\u00A0${Ru.plural(days, "день", "дня", "дней")} без тренировки ног. Сделай «$title» сегодня, тогда $tomorrow бег только лёгкий" +
+            (if (c.moveOk) ", а тяжёлый можно $after" else "") + ".",
         style = T.secondary(14.sp),
     )
     PrimaryButton("Лёгкий бег $tomorrow", { onPick(false) }, Modifier.fillMaxWidth(), color = F.c.strength, textColor = F.c.onData)
@@ -803,7 +816,7 @@ private fun CoachOwnRunCard(w: forma.core.run.RunWorkout, replaces: Boolean, onS
         SectionLabel("От тренера", color = F.c.endurance)
         Text(w.title.substringAfter(" · "), style = T.title(22.sp))
         Text(
-            (if (replaces) "Вместо сегодняшней пробежки по плану, по твоей просьбе." else "Вне плана, по твоей просьбе.") + " Засчитывается, но план не двигает.",
+            (if (replaces) "Вместо сегодняшней пробежки по плану, по твоей просьбе." else "Вне плана, по твоей просьбе.") + " Сам план не изменится.",
             style = T.secondary(14.sp),
         )
         PrimaryButton("Начать", onStart, Modifier.fillMaxWidth(), color = F.c.endurance, textColor = F.c.onData)
@@ -823,7 +836,7 @@ private fun FeelRow(feel: Feel, tired: Boolean, onPick: (Feel) -> Unit) {
             }
         }
         val text = when {
-            feel == Feel.LOW -> "Сегодня полегче: в силовой вдвое меньше подходов и вес на 10 % легче, бег только лёгкий."
+            feel == Feel.LOW -> "Сегодня полегче: в силовой вдвое меньше подходов и вес на 10\u00A0% легче, бег только лёгкий."
             feel == Feel.UNSET && tired -> "Последние дни были тяжёлыми. Если сил нет или сон был плохой, выбери «Так себе»."
             else -> null
         }
@@ -837,12 +850,11 @@ private fun SickCard(today: LocalDate, onTrainAnyway: () -> Unit, onPause: () ->
         SectionLabel("Отдых")
         Text("Сегодня выздоравливаем", style = T.title(22.sp))
         Text(
-            "Если есть температура, ломота или кашель, не тренируйся, пока не пройдёт. Пропущенное можно сделать в свободный " +
-                "день. Если это на несколько дней, поставь паузу, и пропусков не будет.",
+            "С температурой, ломотой или кашлем не тренируйся. Если это на несколько дней, поставь паузу, и пропусков не будет.",
             style = T.secondary(14.sp),
         )
         PrimaryButton(
-            "Пауза на $SICK_PAUSE_DAYS дня — до ${shortDate(today.plusDays(SICK_PAUSE_DAYS - 1L))}", onPause, Modifier.fillMaxWidth(),
+            "Поставить паузу до ${shortDate(today.plusDays(SICK_PAUSE_DAYS - 1L))}", onPause, Modifier.fillMaxWidth(),
         )
         GhostButton("Всё равно тренироваться", onTrainAnyway, Modifier.fillMaxWidth())
     }
@@ -880,7 +892,7 @@ private fun RaceCard(goal: forma.core.model.RunGoal, today: LocalDate, raceDone:
     if (days !in 0..21) return
     val name = goalDistance(goal.meters)
     FCard(gap = 8.dp) {
-        SectionLabel(if (days == 0L) "Забег сегодня" else "Забег-цель", color = F.c.endurance)
+        SectionLabel(if (days == 0L) "Забег сегодня" else "Забег", color = F.c.endurance)
         Text(
             when (days) {
                 0L -> "$name за ${Ru.clock(goal.seconds)}"
@@ -892,8 +904,8 @@ private fun RaceCard(goal: forma.core.model.RunGoal, today: LocalDate, raceDone:
         Text(
             when {
                 days == 0L && raceDone -> "Забег пройден. Два дня отдыхай или бегай совсем легко, потом по плану."
-                days == 0L && runToday -> "Сегодняшняя пробежка по плану и есть забег. Старт — в её карточке ниже."
-                days == 0L -> "Разомнись 12 минут и сделай 3–4 коротких ускорения. Первую половину беги ровно в темпе цели, не рвись со старта. После финиша впиши время с табло."
+                days == 0L && runToday -> "Сегодняшняя пробежка и есть забег. Начни её в карточке ниже."
+                days == 0L -> "Разомнись 12\u00A0минут и сделай 3–4 коротких ускорения. Первую половину беги ровно в темпе цели. После финиша впиши время."
                 days == 1L -> "Сегодня 20 минут легко с 4 ускорениями или отдых. Поужинай как обычно и ляг пораньше. Завтра позавтракай за 2–3 часа до старта."
                 days <= 7 -> "Неделя забега: пробежки короче. За 3–5 дней до старта короткая тренировка в темпе цели, потом только легко. Тренировка ног за 3 дня до забега будет полегче."
                 days <= 14 -> "До забега тренировки легче, тяжёлые пробежки не усложняются."
@@ -923,7 +935,7 @@ private fun PicksInvite() {
         SectionLabel("Мои упражнения")
         Text("Подбери упражнения под себя", style = T.body(16.sp, FontWeight.SemiBold))
         Text(
-            "Отметь, какие упражнения нравятся и какие не хочешь делать. План подстроится, основа останется.",
+            "Отметь, что нравится и что не хочешь делать.",
             style = T.secondary(14.sp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -958,7 +970,7 @@ private fun RecountCard() {
         Text("Пересчитать прошлые пробежки на $lap м?", style = T.body(16.sp, FontWeight.SemiBold))
         Text(
             (if (n == 1) "Сохранённая пробежка на стадионе посчитана" else "Сохранённые пробежки на стадионе ($n) посчитаны") +
-                " по кругу $old м. После пересчёта дистанция и темп в истории станут верными, как и итог последней пробежки.",
+                " по кругу $old\u00A0м. Дистанция и темп в истории исправятся.",
             style = T.secondary(14.sp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -982,10 +994,10 @@ private fun LoopCard() {
     if (me?.lapMeters != seen.set) return
     FCard(gap = 8.dp) {
         SectionLabel("Длина круга")
-        Text("Круг стадиона по GPS — около ${seen.meters} м", style = T.body(16.sp, FontWeight.SemiBold))
+        Text("По GPS круг около ${seen.meters}\u00A0м", style = T.body(16.sp, FontWeight.SemiBold))
         Text(
-            "В настройках ${seen.set} м, поэтому время круга в плане и темп на стадионе не совпадают с тем, как ты бежишь. " +
-                "Если круг правда около ${seen.meters} м, поставь эту длину: план пересчитается, и последняя пробежка тоже.",
+            "В настройках ${seen.set}\u00A0м, поэтому цели круга и темп неточные. " +
+                "Если бегаешь там же, поставь новую длину, и всё пересчитается.",
             style = T.secondary(14.sp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

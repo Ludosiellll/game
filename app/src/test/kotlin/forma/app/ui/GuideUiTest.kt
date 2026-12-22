@@ -96,12 +96,12 @@ class GuideUiTest {
         show(repo, Navigator(Screen.Today)) { TodayScreen() }
         compose.waitUntil(10_000) {
             settle()
-            compose.onAllNodesWithText("Здесь — что делать сегодня", substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("и приложение поведёт по тренировке", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onRoot().captureRoboImage("build/shots/carbon-today-hint.png")
         compose.onNodeWithText("Понятно", ignoreCase = true).performClick()
         settle()
-        compose.onNodeWithText("Здесь — что делать сегодня", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("и приложение поведёт по тренировке", substring = true).assertDoesNotExist()
         assertTrue(Hints.TODAY in runBlocking { repo.store.settingsNow().hintsSeen })
     }
 

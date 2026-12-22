@@ -121,7 +121,7 @@ class GymGoalAndWeekTest {
         assertTrue("bench" in GymGoals.candidates(repo))
         val r = ready(call(CoachActions.GYM_GOAL, "exercise" to "bench", "kg" to 100))
         assertEquals(CoachActions.Mode.CONFIRM, r.mode)
-        assertTrue("тяжёлый день" in r.text && "второй день" in r.text, r.text)
+        assertTrue("тяжёлый день" in r.text && "два раза в неделю" in r.text, r.text)
         val before = repo.store.settingsNow()
         val e = CoachActions.make(repo, r)
         val goal = assertNotNull(repo.store.profileNow()!!.liftGoal)

@@ -125,7 +125,7 @@ class AuditFixRunEngineRepoTest {
         at(wed)
         val back = repo.runFor(SessionKind.RUN_QUALITY, wed)
         assertEquals(RunType.EASY, back.type, back.title)
-        assertTrue("После перерыва не начинаем с тяжёлой пробежки" in back.note, back.note)
+        assertTrue("Тяжёлый бег вернётся в следующий тяжёлый день" in back.note, back.note)
         // Easy runs still owed after a long break: the hard day before the race is one of them, the easy day has no strides.
         repo.store.setRunState(repo.store.runStateNow().copy(returnEasy = 2, lastRunDay = wed.toEpochDay() - 1))
         val owed = repo.runFor(SessionKind.RUN_QUALITY, wed)

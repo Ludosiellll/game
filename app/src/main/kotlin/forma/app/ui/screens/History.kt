@@ -2,11 +2,15 @@ package forma.app.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,8 +21,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,20 +39,21 @@ import forma.app.ui.Texts
 import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
-import forma.app.ui.components.ListRow
+import forma.app.ui.components.NumText
+import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.StatTile
 import forma.app.ui.components.TopBar
-import forma.app.ui.components.NumText
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
 import forma.core.model.Catalog
 import forma.core.model.LoadKind
 import forma.core.text.Ru
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** Which workouts the history shows. */
 enum class HistoryFilter(val label: String) { ALL("Все"), GYM("Зал"), RUN("Бег"), TRIALS("Контрольные") }
@@ -64,20 +69,78 @@ fun isTrial(w: forma.app.data.WorkoutEntity): Boolean = w.kind == Kind.RUN && (
 fun hasRecord(w: forma.app.data.WorkoutEntity): Boolean = w.kind == Kind.LIFT &&
     w.summaryJson?.let { runCatching { AppJson.decodeFromString(LiftSummary.serializer(), it) }.getOrNull() }?.reports?.any { it.record } == true
 
-/** "12 октября · 45 мин · нагрузка 342 · рекорд": a line of the history. */
-fun historyLine(w: forma.app.data.WorkoutEntity): String = listOfNotNull(
-    shortDate(LocalDate.ofEpochDay(w.epochDay)),
-    "${(w.durationSec ?: 0) / 60} мин",
-    w.load?.takeIf { it > 0 }?.let { "нагрузка ${it.roundToInt()}" },
-    if (isTrial(w)) "контрольный" else null,
-    if (hasRecord(w)) "рекорд" else null,
-).joinToString(" · ")
+/**
+ * What a workout of the list is remembered by: for the gym the best set of its record, or of its first exercise («Жим
+ * штанги лёжа» to «85 кг × 7»); for a trial its result; for a run the distance and the lap (or the pace a kilometre).
+ * Null when there is nothing to say. No load: «нагрузка 360» in every row said nothing on its own.
+ */
+internal fun historyFact(w: forma.app.data.WorkoutEntity, sets: List<SetEntity>, run: RunEntity?): Pair<String?, String>? {
+    if (w.kind == Kind.LIFT) {
+        val record = w.summaryJson?.let { runCatching { AppJson.decodeFromString(LiftSummary.serializer(), it) }.getOrNull() }?.reports?.firstOrNull { it.record }?.exerciseId
+        val id = record?.takeIf { r -> sets.any { it.exerciseId == r } } ?: sets.minByOrNull { it.position }?.exerciseId ?: return null
+        val ex = Catalog.find(id) ?: return null
+        val best = sets.filter { it.exerciseId == id }.maxWithOrNull(compareBy({ it.weight }, { it.reps })) ?: return null
+        return ex.name to Ru.glue(Texts.weightReps(ex, best.weight, best.reps))
+    }
+    val r = run ?: return null
+    w.summaryJson?.let { runCatching { AppJson.decodeFromString(RunSummary.serializer(), it) }.getOrNull() }
+        ?.outcomes?.firstNotNullOfOrNull { it as? forma.core.run.RunOutcome.TestTime }?.let { return null to "${it.meters}\u00A0м за ${Ru.clock(it.seconds)}" }
+    val plan = runCatching { AppJson.decodeFromString(forma.core.run.RunWorkout.serializer(), r.planJson) }.getOrNull()
+    val lapM = plan?.lapMeters
+    val reps = (plan?.reps ?: 0) > 0 && r.workPace != null
+    val pace = if (reps) r.workPace else r.avgPace
+    val how = pace?.let { if (lapM != null) "круг\u00A0${Ru.nobreak(Ru.lap(forma.core.run.Track.lapSec(it, lapM)))}" else "${Ru.pace(it)}\u00A0мин/км" }
+    // A session of reps by its laps: the whole distance holds the warm-up and the rests.
+    return listOfNotNull(r.distanceM?.takeIf { !reps && it > 0 }?.let { Ru.nobreak(Ru.distance(it)) }, how).takeIf { it.isNotEmpty() }?.let { null to it.joinToString(", ").replaceFirstChar { c -> c.uppercase() } }
+}
+
+/** A workout of the list: its day (in place of an icon that only told the gym from a run), what it was and its best. */
+@Composable
+private fun HistoryRow(w: forma.app.data.WorkoutEntity, sets: List<SetEntity>, run: RunEntity?, onClick: () -> Unit) {
+    val date = LocalDate.ofEpochDay(w.epochDay)
+    val fact = remember(w, sets, run) { historyFact(w, sets, run) }
+    val record = remember(w) { hasRecord(w) }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Открыть", onClick = onClick).padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.width(36.dp)) {
+            Text("${date.dayOfMonth}", style = T.number(19.sp, FontWeight.ExtraBold))
+            Text(DAY_SHORT[date.dayOfWeek.value - 1].lowercase(), style = T.secondary(13.sp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(Ru.glue(w.title), style = T.body(16.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f).alignByBaseline())
+                Text("${(w.durationSec ?: 0) / 60}\u00A0мин", style = T.secondary(13.sp), modifier = Modifier.alignByBaseline())
+            }
+            if (fact != null || record) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                fact?.first?.let { Text(it, style = T.secondary(14.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).alignByBaseline()) }
+                fact?.second?.let { Text(it, style = T.body(14.sp, FontWeight.SemiBold), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline()) }
+                if (record) {
+                    if (fact?.first == null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    Text("рекорд", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.accent), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+                }
+            }
+        }
+    }
+}
+
+/** «7 в зале, 7 пробежек»: a month's own count. */
+internal fun monthCount(items: List<forma.app.data.WorkoutEntity>): String {
+    val gym = items.count { it.kind == Kind.LIFT }
+    val runs = items.size - gym
+    return listOfNotNull("$gym в зале".takeIf { gym > 0 }, "$runs ${Ru.plural(runs, "пробежка", "пробежки", "пробежек")}".takeIf { runs > 0 }).joinToString(", ")
+}
 
 @Composable
 fun HistoryScreen() {
     val repo = LocalRepo.current
     val nav = LocalNav.current
     val all by remember { repo.db.workouts().observeHistory() }.collectAsState(initial = emptyList())
+    // The sets and runs of all of them at once: one query each, not one a row.
+    val sets by remember { repo.db.sets().observeAllDone().map { l -> l.groupBy { it.workoutId } } }.collectAsState(initial = emptyMap())
+    val runs by remember { repo.db.runs().observeAll().map { l -> l.associateBy { it.workoutId } } }.collectAsState(initial = emptyMap())
+    val thisYear = forma.app.ui.rememberToday(repo).year
     var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     val list = remember(all, filter) {
         when (filter) {
@@ -95,15 +158,11 @@ fun HistoryScreen() {
         }
         if (all.isNotEmpty() && list.isEmpty()) Empty(if (filter == HistoryFilter.TRIALS) "Контрольных забегов ещё не было." else "Таких тренировок ещё не было.")
         list.groupBy { LocalDate.ofEpochDay(it.epochDay).withDayOfMonth(1) }.forEach { (month, items) ->
-            SectionLabel("${MONTH_SHORT[month.monthValue - 1]} ${month.year}")
-            FCard(gap = 0.dp) {
+            val year = if (month.year == thisYear) "" else " ${month.year}"
+            Section(MONTH_NAME[month.monthValue - 1] + year, gap = 0.dp, side = monthCount(items)) {
                 items.forEachIndexed { i, w ->
                     if (i > 0) Hairline()
-                    ListRow(
-                        w.title, historyLine(w),
-                        icon = if (w.kind == Kind.LIFT) Ic.dumbbell else Ic.run,
-                        iconTint = if (w.kind == Kind.LIFT) F.c.strength else F.c.endurance,
-                    ) { nav.push(Screen.HistoryItem(w.id)) }
+                    HistoryRow(w, sets[w.id].orEmpty(), runs[w.id]) { nav.push(Screen.HistoryItem(w.id)) }
                 }
             }
         }
@@ -126,48 +185,36 @@ fun HistoryItemScreen(workoutId: Long) {
     val workout = w ?: return
     ScrollScreen {
         TopBar(workout.title, dateLine(LocalDate.ofEpochDay(workout.epochDay)), onBack = { nav.back() })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("Время", "${(workout.durationSec ?: 0) / 60}", "мин", F.c.text, Modifier.weight(1f))
-            // «Тяжесть», as «Разбор» calls the rating (23 November: «тяжесть N из 10»); a tap puts it right.
-            StatTile(
-                "Тяжесть", "${workout.rpe ?: "—"}", "из 10", F.c.text,
-                Modifier.weight(1f).clickable(onClickLabel = "Изменить оценку") { rating = true },
-            )
-            // Not in a warning colour: a load is a number to read, not a mistake.
-            StatTile("Нагрузка", "${workout.load?.roundToInt() ?: "—"}", null, F.c.text, Modifier.weight(1f))
+        val lift = remember(workout.summaryJson) {
+            workout.takeIf { it.kind == Kind.LIFT }?.summaryJson?.let { runCatching { AppJson.decodeFromString(LiftSummary.serializer(), it) }.getOrNull() }
         }
+        // «Тяжесть», as «Разбор» calls the rating (23 November: «тяжесть N из 10»); a tap puts it right.
+        @Composable fun effort(m: Modifier) = StatTile("Тяжесть", "${workout.rpe ?: "—"}", "из 10", F.c.text, m.clickable(onClickLabel = "Изменить оценку") { rating = true })
         if (workout.kind == Kind.LIFT) {
-            val summary = workout.summaryJson?.let { runCatching { AppJson.decodeFromString(LiftSummary.serializer(), it) }.getOrNull() }
-            val plan = repo.planOf(workout)
-            sets.groupBy { it.position }.forEach { (pos, s) ->
-                val ex = Catalog.find(s.first().exerciseId)
-                val planned = plan?.items?.firstOrNull { it.position == pos }?.takeIf { it.exerciseId == s.first().exerciseId }
-                val record = summary?.reports?.any { it.exerciseId == s.first().exerciseId && it.record } == true
-                FCard(gap = 4.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(ex?.name ?: s.first().exerciseId, style = T.body(16.sp, FontWeight.Bold), modifier = Modifier.weight(1f))
-                        if (record) Text(forma.app.ui.theme.labelText("Рекорд"), style = T.label().copy(color = F.c.good))
-                    }
-                    // Plan against what was done, each set with the reserve left ("запас 2": two more reps were there).
-                    if (planned != null && ex != null) Text("План: ${Texts.prescription(ex, planned.prescription)}", style = T.secondary(13.sp))
-                    NumText(
-                        s.joinToString("   ") { set ->
-                            Texts.weightReps(ex, set.weight, set.reps) +
-                                (set.rir?.let { " (запас $it)" } ?: "")
-                        },
-                        style = T.number(15.sp, FontWeight.SemiBold),
-                    )
-                }
+            // The same three figures as the summary after the session gives, the effort in place of the sets one can count.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile("Время", "${(workout.durationSec ?: 0) / 60}", "мин", F.c.text, Modifier.weight(1f))
+                effort(Modifier.weight(1f))
+                StatTile("Поднято", lift?.let { Ru.one(it.volumeKg / 1000) } ?: "—", "тонны", F.c.text, Modifier.weight(1f))
             }
-            if (summary != null) {
-                SectionLabel("Что изменилось в плане")
-                FCard(gap = 0.dp) {
-                    summary.reports.forEachIndexed { i, r ->
-                        if (i > 0) Hairline()
-                        Column(Modifier.padding(vertical = 10.dp)) {
-                            Text(r.name, style = T.body(15.sp, FontWeight.Bold))
-                            Text(Texts.outcome(r.outcome, Catalog.find(r.exerciseId)), style = T.secondary(13.sp))
+            val plan = remember(workout.planJson) { repo.planOf(workout) }
+            // Each exercise once: the sets, what was planned, what it changed (22 December: the list stood here twice).
+            val rows = if (sets.isEmpty()) emptyList() else doneRows(sets, plan, lift?.reports.orEmpty())
+            if (rows.isNotEmpty()) Section("Сделано", gap = 0.dp) {
+                rows.forEachIndexed { i, row ->
+                    if (i > 0) Hairline()
+                    val first = row.done.firstOrNull()
+                    val ex = Catalog.find(first?.exerciseId ?: row.report?.exerciseId ?: "")
+                    val planned = plan?.items?.firstOrNull { it.position == first?.position }?.takeIf { it.exerciseId == first?.exerciseId }
+                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(row.name, style = T.body(16.sp, FontWeight.Bold), modifier = Modifier.weight(1f))
+                            if (row.report?.record == true) Text("Рекорд", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.good))
                         }
+                        row.sets?.let { NumText(it, style = T.number(16.sp, FontWeight.SemiBold)) }
+                        reserveLine(row.done.map { it.rir })?.let { Text(it, style = T.secondary(14.sp)) }
+                        if (planned != null && ex != null) Text("План: ${Ru.nobreak(Texts.prescription(ex, planned.prescription))}", style = T.secondary(14.sp))
+                        row.report?.let { OutcomeLine(Texts.outcome(it.outcome, ex), Texts.tone(it.outcome)) }
                     }
                 }
             }
@@ -182,7 +229,8 @@ fun HistoryItemScreen(workoutId: Long) {
             } == true
             if (r != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile("Дистанция", r.distanceM?.let { Ru.distance(it) } ?: "—", null, F.c.endurance, Modifier.weight(1f))
+                    StatTile("Дистанция", r.distanceM?.let { Ru.distance(it) } ?: "—", null, F.c.text, Modifier.weight(1f))
+                    StatTile("Время", "${(workout.durationSec ?: 0) / 60}", "мин", F.c.text, Modifier.weight(1f))
                     // A session of reps: their own pace. The whole run's, warm-up and rests in it, reads as a failed one
                     // (23 November: 5:43 under «Темповый бег» for reps at 4:58).
                     val reps = planned?.takeIf {
@@ -190,14 +238,18 @@ fun HistoryItemScreen(workoutId: Long) {
                     }?.reps ?: 0
                     if (reps > 0) StatTile(repsLabel(reps), r.workPace?.let { Ru.pace(it) } ?: "—", "мин/км", F.c.text, Modifier.weight(1f))
                     else StatTile("Темп", r.avgPace?.let { Ru.pace(it) } ?: "—", "мин/км", F.c.text, Modifier.weight(1f))
-                    StatTile("Выполнено", "${(r.completed * 100).roundToInt()}%", "плана", F.c.text, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    effort(Modifier.weight(1f))
+                    StatTile("Сделано", "${(r.completed * 100).roundToInt()} %", "от плана", F.c.text, Modifier.weight(1f))
+                    Box(Modifier.weight(1f))
                 }
                 // The goal's time by the fitness, only on the run that set it: every run keeps the last trial's, and under
                 // an easy run it read as if that run had set it.
                 val setIt = summary?.outcomes?.any { it is forma.core.run.RunOutcome.TestTime || it is forma.core.run.RunOutcome.VdotChanged } == true
                 if (setIt && r.vdotAfter != null) formLine(r.vdotAfter, profile?.runGoal)?.let { Text(it, style = T.secondary(14.sp)) }
             }
-            if (summary?.manual == true) Text("Внесено вручную: бег без телефона.", style = T.secondary(14.sp))
+            if (summary?.manual == true) Text("Внесено вручную.", style = T.secondary(14.sp))
             summary?.cadence?.let { Text("Шагов в минуту: $it", style = T.secondary(14.sp)) }
             if (r != null) RunDebrief(workout, r, summary)
             if (summary != null) LapsCard(summary.laps, test = trial)
@@ -206,8 +258,7 @@ fun HistoryItemScreen(workoutId: Long) {
             val splits = summary?.kmSplits.orEmpty()
             if (summary?.laps.isNullOrEmpty() && splits.size >= 2) KmSplitsCard(splits.map { it.toDouble() })
             if (summary != null && summary.outcomes.isNotEmpty()) {
-                SectionLabel("Что изменилось в плане")
-                FCard(gap = 0.dp) {
+                Section("Что изменилось в плане", gap = 0.dp) {
                     summary.outcomes.forEachIndexed { i, o ->
                         if (i > 0) Hairline()
                         Text(Texts.run(o, summary.manual, planned), style = T.body(14.sp), modifier = Modifier.padding(vertical = 10.dp))
@@ -227,10 +278,9 @@ fun HistoryItemScreen(workoutId: Long) {
         scope.launch {
             val again = repo.setRating(workoutId, v)
             rated = when {
-                workout.kind == Kind.LIFT -> "Оценка исправлена: нагрузка и «Свежесть» пересчитаны."
-                again -> "Оценка исправлена, и план заново решил, что делать после этой пробежки. Следующие пойдут уже по-новому."
-                else -> "Оценка исправлена, нагрузка пересчитана. План уже не поменяется: после этой пробежки были другие, " +
-                    "и они шли от прежнего решения."
+                workout.kind == Kind.LIFT -> "Оценка исправлена."
+                again -> "Оценка исправлена. Следующие пробежки пересчитаны по ней."
+                else -> "Оценка исправлена. План не поменяется: после этой пробежки уже были другие."
             }
         }
     }
@@ -238,12 +288,16 @@ fun HistoryItemScreen(workoutId: Long) {
         AlertDialog(
             onDismissRequest = { confirm = false }, containerColor = F.c.surface,
             title = { Text("Удалить тренировку?", style = T.title(20.sp)) },
-            text = { Text("Она пропадёт из истории и графиков. Веса и темпы, которые уже поменялись после неё, останутся как есть.", style = T.secondary(14.sp)) },
+            text = { Text("Она пропадёт из истории и графиков. Веса и темпы после неё останутся как есть.", style = T.secondary(14.sp)) },
             confirmButton = { TextButton({ confirm = false; scope.launch { repo.deleteWorkout(workoutId); nav.back() } }) { Text("Удалить", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.bad)) } },
             dismissButton = { TextButton({ confirm = false }) { Text("Отмена", style = T.body(15.sp)) } },
         )
     }
 }
+
+/** «Оставалось ещё 2, 1, 0»: the reserve said after each set, a dash for a set without an answer; null with none. */
+internal fun reserveLine(rir: List<Int?>): String? =
+    if (rir.all { it == null }) null else "Оставалось ещё " + rir.joinToString(", ") { r -> r?.let { if (it >= 5) "5+" else "$it" } ?: "–" }
 
 /** "How hard was it" again, 1 to 10, as at the end of the workout. */
 @Composable
@@ -262,7 +316,7 @@ private fun RatingDialog(now: Int?, run: Boolean, onDismiss: () -> Unit, onSave:
                 }
                 Text(
                     (Texts.RPE.firstOrNull { it.first == v }?.second?.let { "$it. " } ?: "") +
-                        if (run) "По этой оценке план решает, делать ли следующую пробежку тяжелее." else "От оценки зависят нагрузка и «Свежесть».",
+                        if (run) "По этой оценке план решает, делать ли следующую пробежку тяжелее." else "",
                     style = T.secondary(14.sp),
                 )
             }
@@ -289,14 +343,13 @@ private fun LapsEditor(workoutId: Long, laps: List<forma.core.run.Lap>, test: Bo
     val scope = rememberCoroutineScope()
     var shown by androidx.compose.runtime.saveable.rememberSaveable(workoutId) { mutableStateOf(false) }
     var open by remember { mutableStateOf<Int?>(null) }
-    Text(
-        if (shown) "Поправить круги" else "Поправить круги ›",
-        style = T.body(15.sp, FontWeight.SemiBold).copy(color = F.c.accent),
-        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = if (shown) "Свернуть" else "Развернуть") {
+    Column {
+        Hairline()
+        forma.app.ui.components.FoldRow("Поправить круги", shown) {
             shown = !shown
             open = null
-        }.padding(vertical = 4.dp),
-    )
+        }
+    }
     if (!shown) return
     val indexed = laps.withIndex().toList()
     val reps = indexed.filter { it.value.rep != null }.groupBy { it.value.rep!! }
@@ -349,7 +402,7 @@ private fun LapsEditor(workoutId: Long, laps: List<forma.core.run.Lap>, test: Bo
             TextButton({ open = null }) { Text("Отмена", style = T.body(15.sp)) }
             return@FCard
         }
-        TextButton({ save(forma.core.run.LapEdit.split(laps, i)) }) { Text("Это 2 круга — разделить", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.accent)) }
+        TextButton({ save(forma.core.run.LapEdit.split(laps, i)) }) { Text("Разделить на 2 круга", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.accent)) }
         if (forma.core.run.LapEdit.editable(laps, i + 1)) {
             TextButton({ save(forma.core.run.LapEdit.merge(laps, i)) }) { Text("Соединить со следующим", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.accent)) }
         }
@@ -357,7 +410,7 @@ private fun LapsEditor(workoutId: Long, laps: List<forma.core.run.Lap>, test: Bo
             TextButton({ save(forma.core.run.LapEdit.merge(laps, i - 1)) }) { Text("Соединить с предыдущим", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.accent)) }
         }
         // A touch or a key in a jog between reps: no neighbour to join it to, and it is no lap at all.
-        TextButton({ save(forma.core.run.LapEdit.remove(laps, i)) }) { Text("Это был не круг — убрать", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.warn)) }
+        TextButton({ save(forma.core.run.LapEdit.remove(laps, i)) }) { Text("Убрать этот круг", style = T.body(15.sp, FontWeight.Bold).copy(color = F.c.warn)) }
         TextButton({ open = null }) { Text("Отмена", style = T.body(15.sp)) }
     }
 }
@@ -379,15 +432,14 @@ private fun LapChips(group: List<IndexedValue<forma.core.run.Lap>>, numbered: Bo
 /** The time of each kilometre on the road, as bars and as numbers. */
 @Composable
 private fun KmSplitsCard(splits: List<Double>) {
-    SectionLabel("По километрам")
-    FCard(gap = 6.dp) {
+    Section("По километрам", gap = 6.dp) {
         forma.app.ui.components.BarChart(
             splits, F.c.endurance.copy(alpha = 0.55f), highlight = null, floor = splits.min() * 0.85,
             xLabels = splits.indices.map { "${it + 1}" },
             description = "Время каждого километра: ${splits.joinToString(", ") { Ru.pace(it) }}",
         )
-        Text(splits.mapIndexed { i, s -> "${i + 1} км — ${Ru.pace(s)}" }.joinToString(" · "), style = T.number(13.sp, FontWeight.SemiBold))
-        Text("Чем выше столбик, тем медленнее километр.", style = T.secondary(12.sp))
+        Text(splits.mapIndexed { i, s -> "${i + 1} км ${Ru.pace(s)}" }.joinToString(" · "), style = T.number(13.sp, FontWeight.SemiBold))
+        Text("Чем выше столбик, тем медленнее километр.", style = T.secondary(13.sp))
     }
 }
 
@@ -446,26 +498,27 @@ fun RunDebrief(workout: forma.app.data.WorkoutEntity, run: RunEntity, summary: R
     }
     var bodyOpen by remember(workout.id) { mutableStateOf(false) }
     if (items.isEmpty()) return
-    SectionLabel("Разбор")
-    FCard(gap = 0.dp) {
+    Section("Разбор", gap = 0.dp) {
         items.forEachIndexed { i, it ->
             if (i > 0) Hairline()
             val folded = it.title == BODY && seen >= BODY_SHOWN && !bodyOpen
-            var m = Modifier.padding(vertical = 10.dp)
+            // «Минимализм» keeps its headings white, the judgement a small mark beside them.
+            val flat = F.shape.flat
+            // Read a few times already: a row that opens, as every other fold of the app.
             if (it.title == BODY && seen >= BODY_SHOWN) {
-                m = Modifier.fillMaxWidth().clickable(onClickLabel = if (bodyOpen) "Свернуть" else "Развернуть") { bodyOpen = !bodyOpen }.then(m)
-            }
-            Column(m, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    it.title + if (folded) " ›" else "", style = T.body(15.sp, FontWeight.Bold).copy(
-                        color = when (it.tone) {
-                            1 -> F.c.good
-                            -1 -> F.c.warn
-                            else -> F.c.text
-                        },
-                    ),
-                )
-                if (!folded) Text(it.text, style = T.body(15.sp))
+                forma.app.ui.components.FoldRow(it.title, bodyOpen) { bodyOpen = !bodyOpen }
+                if (!folded) Text(it.text, style = T.body(15.sp), modifier = Modifier.padding(bottom = 10.dp))
+            } else Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                val tone = when (it.tone) {
+                    1 -> F.c.good
+                    -1 -> F.c.warn
+                    else -> F.c.text
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (flat && it.tone != 0) Icon(if (it.tone > 0) Ic.check else Ic.info, null, tint = tone, modifier = Modifier.size(16.dp))
+                    Text(it.title, style = T.body(16.sp, FontWeight.Bold).copy(color = if (flat) F.c.text else tone))
+                }
+                Text(it.text, style = T.body(15.sp))
             }
         }
     }

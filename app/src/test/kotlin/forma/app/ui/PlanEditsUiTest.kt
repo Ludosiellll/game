@@ -6,12 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -33,14 +34,14 @@ import forma.core.model.Goal
 import forma.core.model.LoadKind
 import forma.core.model.Profile
 import forma.core.model.RunLevel
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /** Changing the plan from its screen and from a session: rep range, rest, an exercise added for good. */
 @RunWith(AndroidJUnit4::class)
@@ -78,11 +79,18 @@ class PlanEditsUiTest {
         settle()
     }
 
+    /** The gym sessions stand closed under their titles: a tap opens the exercises. */
+    private fun openSession(title: String) {
+        compose.onNodeWithTag("session:$title").performScrollTo().performClick()
+        settle()
+    }
+
     @Test fun repRangeAndRestAreSetOnThePlan() {
         val repo = repo("ui-plan-range")
         val t = runBlocking { repo.store.programNow()!!.templates.first() }
         val slot = t.slots.first()
         show(repo, Navigator(Screen.Plan)) { PlanScreen() }
+        openSession(t.title)
         compose.onAllNodesWithText(Catalog[slot.exerciseId].name)[0].performScrollTo().performClick()
         settle()
         val range = if (slot.repMin == 10 && slot.repMax == 15) "12–20" else "10–15"
@@ -94,11 +102,10 @@ class PlanEditsUiTest {
         val s = runBlocking { repo.store.settingsNow() }
         assertEquals(range.split("–").map { it.toInt() }, s.reps[slot.exerciseId])
         assertEquals(if (slot.restSec == 90) null else 90, s.rest[slot.exerciseId])
-        // The row shows the new numbers and what the plan had — once the plan is rebuilt in the background (a fixed wait
-        // was not always enough).
+        // The row shows the new numbers — once the plan is rebuilt in the background (a fixed wait was not always enough).
         compose.waitUntil(10_000) {
             shadowOf(Looper.getMainLooper()).idle()
-            compose.onAllNodesWithText("в плане было", substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("$range\u00A0повторов", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -107,6 +114,7 @@ class PlanEditsUiTest {
         val t = runBlocking { repo.store.programNow()!!.templates.first() }
         val nav = Navigator(Screen.Plan)
         show(repo, nav) { PlanScreen() }
+        openSession(t.title)
         compose.onAllNodesWithText("Добавить упражнение", ignoreCase = true)[0].performScrollTo().performClick()
         settle()
         assertEquals(Screen.Library(LibraryMode.AddToPlan(t.id)), nav.current)
@@ -144,6 +152,7 @@ class PlanEditsUiTest {
         val last = plan.items.last()
         runBlocking { repo.updateSettings { it.copy(order = mapOf(t.id to listOf(last.planId ?: last.exerciseId))) } }
         show(repo, Navigator(Screen.Plan)) { PlanScreen() }
+        openSession(t.title)
         // The names in the order the screen lays them out.
         fun shown(): List<String> {
             val out = mutableListOf<String>()
@@ -170,7 +179,9 @@ class PlanEditsUiTest {
     @Test fun aPauseIsAskedBeforeItStarts() {
         val repo = repo("ui-plan-pause")
         show(repo, Navigator(Screen.Plan)) { PlanScreen() }
-        compose.onNodeWithText(forma.core.text.Ru.weeks(1)).performScrollTo().performClick()
+        compose.onNodeWithText("Пауза").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText(forma.core.text.Ru.weeks(1)).performClick()
         settle()
         assertEquals(null, runBlocking { repo.store.settingsNow().pauseUntil })
         compose.onNodeWithText("Поставить паузу").performClick()
@@ -200,16 +211,15 @@ class PlanEditsUiTest {
         // The cycle's first week: a rep more in reserve than the plan's own number, which the row used to say.
         assertTrue(reserve != item.slot.rir, "this week $reserve, the plan's own ${item.slot.rir}")
         show(repo, Navigator(Screen.Plan)) { PlanScreen() }
-        fun row() = compose.onAllNodes(hasText(item.name) and hasText("· оставь $reserve ·", substring = true)).fetchSemanticsNodes().isNotEmpty()
-        fun legend() = compose.onAllNodesWithText("«Оставь $reserve»: стоп, когда можешь ещё $reserve.", substring = true).fetchSemanticsNodes().isNotEmpty()
+        openSession(t.title)
+        fun legend() = compose.onAllNodesWithText("На этой неделе стоп, когда можешь ещё\u00A0$reserve.", substring = true).fetchSemanticsNodes().isNotEmpty()
         // The plans are built in the background.
         runCatching {
             compose.waitUntil(10_000) {
                 shadowOf(Looper.getMainLooper()).idle()
-                row() && legend()
+                legend()
             }
         }
-        assertTrue(row(), "«${item.name}» says «оставь $reserve»")
-        assertTrue(legend(), "the line over the sessions says «Оставь $reserve»")
+        assertTrue(legend(), "the line over the exercises says «стоп, когда можешь ещё $reserve»")
     }
 }

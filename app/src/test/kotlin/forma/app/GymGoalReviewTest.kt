@@ -168,7 +168,7 @@ class GymGoalReviewTest {
         assertEquals(listOf("full_a", "upper_a", "full_b"), program.templates.map { it.id })
         assertEquals(2, program.templates.count { t -> t.slots.any { it.exerciseId == "bench" } })
         val proposal = assertNotNull(GymGoals.propose(CoachActions.places(repo), program, Experience.ADVANCED, "bench"))
-        assertTrue(proposal.lines[0].contains("4 × 3–5"), proposal.lines.toString())
+        assertTrue(proposal.lines[0].contains("4×3–5"), proposal.lines.toString())
         repo.setLiftGoal(LiftGoal("bench", 120.0), adjust = true)
         val s = repo.store.settingsNow()
         val heavy = GymGoal.heavy(Experience.ADVANCED)

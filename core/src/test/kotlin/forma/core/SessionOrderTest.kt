@@ -19,12 +19,12 @@ class SessionOrderTest {
         // Denis's Thursday: a hard run and the upper body.
         val thu = SessionOrder.advise(Day(Run.HARD, Legs.NONE, Emphasis.BALANCED))
         assertTrue(thu.runFirst)
-        assertTrue(thu.tips.any { "сначала зал" in it.lowercase() }, thu.tips.toString())
+        assertTrue(thu.options.any { "сначала зал" in it.lowercase() }, thu.options.toString())
         // A hard run and squats: the run, with the advice to split the day.
         val legs = SessionOrder.advise(Day(Run.HARD, Legs.HEAVY, Emphasis.BALANCED, legNames = listOf("приседания со штангой")))
         assertTrue(legs.runFirst)
         assertTrue("приседания со штангой" in legs.why)
-        assertTrue(legs.tips.any { "6 часов" in it })
+        assertTrue(legs.tips.any { "6\u00A0часов" in it })
         // The gym first for whom the gym matters more.
         assertFalse(SessionOrder.advise(Day(Run.HARD, Legs.HEAVY, Emphasis.GYM)).runFirst)
         // The race always first.
@@ -46,13 +46,13 @@ class SessionOrderTest {
         assertTrue(tired.tips.any { "позавчера" in it })
         val light = SessionOrder.advise(Day(Run.EASY, Legs.NONE, Emphasis.BALANCED, Fatigue.TIRED, gymLight = true))
         assertTrue(light.tips.any { "сократи" in it })
-        assertTrue(light.tips.any { "Зал сегодня лёгкий" in it })
+        assertTrue(light.options.any { "Зал сегодня лёгкий" in it })
     }
 
     @Test fun afterTheFirstTheOtherIsAdjusted() {
         val d = Day(Run.HARD, Legs.HEAVY, Emphasis.BALANCED)
         assertNotNull(SessionOrder.afterFirst(d, runDone = false))
-        assertTrue("1 повтор" in SessionOrder.afterFirst(d, runDone = true)!!)
+        assertTrue("1\u00A0повтор" in SessionOrder.afterFirst(d, runDone = true)!!)
         assertNull(SessionOrder.afterFirst(Day(Run.HARD, Legs.NONE, Emphasis.BALANCED), runDone = true))
         assertEquals("Сначала бег, потом зал.", SessionOrder.words(SessionOrder.advise(d)))
     }
