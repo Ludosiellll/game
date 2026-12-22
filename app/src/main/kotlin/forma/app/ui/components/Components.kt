@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import forma.app.ui.theme.F
@@ -223,21 +222,6 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color? = nu
         Text(text, style = T.heading().copy(color = color ?: F.c.text), modifier = modifier.padding(top = 10.dp).semantics { heading() })
     } else {
         Text(labelText(text), style = T.label().copy(color = color ?: F.c.text2), modifier = modifier)
-    }
-}
-
-/**
- * How far along one is, as a row of pieces ([of] of them): done ones white, the one at hand in the accent ([now]), the
- * rest faint. Read without reading: set 2 of 3, week 2 of 4.
- */
-@Composable
-fun Segments(done: Int, of: Int, modifier: Modifier = Modifier, now: Boolean = false) {
-    if (of !in 1..12) return
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(of) { i ->
-            val color = when { i < done -> F.c.text; now && i == done -> F.c.accent; else -> F.c.line }
-            Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color))
-        }
     }
 }
 
@@ -484,12 +468,6 @@ fun Fold(title: String, modifier: Modifier = Modifier, gap: Dp = 10.dp, content:
         FoldRow(title, open) { open = !open }
         if (open) Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(gap), content = content)
     }
-}
-
-/** Small coloured dot used for session kinds. */
-@Composable
-fun Dot(color: Color, size: Dp = 6.dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(color))
 }
 
 /** Text with numbers in the look's numbers face and units/letters in the text face. */

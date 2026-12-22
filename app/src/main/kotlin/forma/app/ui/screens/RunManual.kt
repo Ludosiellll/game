@@ -24,7 +24,6 @@ import forma.app.ui.Screen
 import forma.app.ui.Texts
 import forma.app.ui.components.FitTitle
 import forma.app.ui.components.Chip
-import forma.app.ui.components.FCard
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.PrimaryButton
 import forma.app.ui.components.Section

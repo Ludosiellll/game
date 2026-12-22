@@ -1,18 +1,14 @@
 package forma.app.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -25,7 +21,6 @@ import forma.app.data.WorkoutEntity
 import forma.app.ui.LocalNav
 import forma.app.ui.LocalRepo
 import forma.app.ui.Screen
-import forma.app.ui.Texts
 import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.gymLine
@@ -34,11 +29,8 @@ import forma.app.ui.components.lineName
 import forma.app.ui.components.runLine
 import forma.app.ui.components.NumText
 import forma.app.ui.theme.F
-import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
 import forma.core.model.Catalog
-import forma.core.model.Exercise
-import forma.core.model.LoadKind
 import forma.core.run.RunWorkout
 import forma.core.text.Ru
 import java.time.DayOfWeek

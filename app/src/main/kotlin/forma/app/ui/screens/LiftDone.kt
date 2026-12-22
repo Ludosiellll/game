@@ -3,7 +3,6 @@ package forma.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -14,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import forma.app.data.AppJson
@@ -26,18 +24,11 @@ import forma.app.ui.LocalNav
 import forma.app.ui.LocalRepo
 import forma.app.ui.Screen
 import forma.app.ui.Texts
-import forma.app.ui.components.FitTitle
 import forma.app.ui.components.FCard
-import forma.app.ui.components.Hairline
-import forma.app.ui.components.NumText
-import forma.app.ui.components.PrimaryButton
-import forma.app.ui.components.Section
-import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.StatTile
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
-import forma.app.ui.theme.titleText
 import forma.app.ui.components.Stop
 import forma.app.ui.components.gymLine
 import forma.app.ui.components.lineLetter
@@ -70,7 +61,7 @@ fun LiftDoneScreen(workoutId: Long) {
         // The body weight the session's estimates were made with (the profile's, as the engine reads it).
         val profile by repo.store.profile.collectAsState(initial = null)
         if (records.isNotEmpty()) {
-            FCard(outline = F.c.strength) {
+            FCard(outline = F.c.strength.takeIf { F.look.lines == null }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Ic.trophy, null, tint = F.c.strength, modifier = Modifier.size(22.dp))
                     Text("Новый рекорд силы", style = T.title(18.sp))

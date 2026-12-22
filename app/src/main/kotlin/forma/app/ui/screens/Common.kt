@@ -188,13 +188,6 @@ fun sessionTitle(s: PlannedSession, program: Program?): String = when (s.kind) {
     SessionKind.RUN_LONG -> "Длинная пробежка"
 }
 
-fun kindLabel(s: PlannedSession): String = when (s.kind) {
-    SessionKind.LIFT -> "Силовая"
-    SessionKind.RUN_EASY -> "Бег"
-    SessionKind.RUN_QUALITY -> "Тяжёлый бег"
-    SessionKind.RUN_LONG -> "Длинная пробежка"
-}
-
 /** The session left open ([open]) is the one to go on with: the same session of the same day. */
 internal fun sameLift(open: forma.app.data.WorkoutEntity, templateId: String, today: LocalDate): Boolean =
     open.templateId == templateId && open.epochDay == today.toEpochDay()

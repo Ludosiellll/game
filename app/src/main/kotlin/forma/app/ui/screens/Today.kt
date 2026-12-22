@@ -1,20 +1,14 @@
 package forma.app.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,16 +19,13 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import forma.app.data.DayItem
 import forma.app.data.Feel
 import forma.app.data.WorkoutEntity
 import forma.app.data.LiftPlan
@@ -43,20 +34,15 @@ import forma.app.run.RunSession
 import forma.app.ui.LocalNav
 import forma.app.ui.LocalRepo
 import forma.app.ui.Screen
-import forma.app.ui.components.FitTitle
 import forma.app.ui.components.Banner
-import forma.app.ui.components.Dot
 import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.PrimaryButton
 import forma.app.ui.components.SectionLabel
-import forma.app.ui.components.StatTile
 import forma.app.ui.components.NameValue
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
-import forma.app.ui.theme.titleText
-import forma.app.ui.theme.labelText
 import androidx.compose.ui.semantics.heading
 import forma.app.ui.components.Choice
 import forma.app.ui.components.LineButton
@@ -68,7 +54,6 @@ import forma.app.ui.components.lineLetter
 import forma.app.ui.components.lineName
 import forma.app.ui.components.runLine
 import forma.app.ui.theme.LinePaint
-import forma.core.analytics.Stats
 import forma.core.load.TrainingLoad
 import forma.core.plan.CatchUp
 import forma.core.plan.PlannedSession
@@ -79,13 +64,11 @@ import forma.core.plan.Templates
 import forma.core.run.RunPlan
 import forma.core.run.RunTracker
 import forma.core.run.RunWorkout
-import forma.core.run.Vdot
 import forma.core.text.Ru
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
-import kotlin.math.roundToInt
 
 @Composable
 fun TodayScreen() {
@@ -377,58 +360,6 @@ fun zoneColor(z: forma.core.load.LoadStory.Zone?): Color = when (z) {
     forma.core.load.LoadStory.Zone.REST, forma.core.load.LoadStory.Zone.DETRAINING -> F.c.warn
     forma.core.load.LoadStory.Zone.FRESH -> F.c.good
     else -> F.c.text
-}
-
-/** "цель 5:30 · запас 3 с" when the forecast is within the goal, "цель 5:30 · без запаса" right on it, "до цели 9 с" when not yet. */
-fun goalGap(forecast: Double, goal: Int): String {
-    val gap = (forecast - goal).roundToInt()
-    fun sec(x: Int) = if (x < 60) "$x с" else Ru.clock(x)
-    return when {
-        gap < 0 -> "цель ${Ru.clock(goal)} · запас ${sec(-gap)}"
-        gap == 0 -> "цель ${Ru.clock(goal)} · без запаса"
-        else -> "до цели ${sec(gap)}"
-    }
-}
-
-/** "сегодня", "завтра", "16 окт", "16 мая": after a number May is said in full. */
-fun soonDay(d: LocalDate, today: LocalDate): String = when (d) {
-    today -> "сегодня"
-    today.plusDays(1) -> "завтра"
-    else -> "${d.dayOfMonth} ${if (d.monthValue == 5) "мая" else MONTH_SHORT[d.monthValue - 1]}"
-}
-
-/**
- * The week with the hard run on the day it was moved to ([forma.app.data.TrainingRepository.movedRun], while still to run):
- * its own day is not missed, the new one has a run ahead.
- */
-internal fun List<DayItem>.withMoved(m: forma.app.data.MovedRun?): List<DayItem> {
-    if (m == null) return this
-    return map { d ->
-        val at = d.planned.indexOfFirst { it.kind == SessionKind.RUN_QUALITY }
-        when {
-            d.date.toEpochDay() == m.from && at >= 0 -> d.without(at)
-            // Last in the row: what is done of the day is kept by the place of its session.
-            d.date.toEpochDay() == m.to && at < 0 -> d.copy(planned = d.planned + PlannedSession(SessionKind.RUN_QUALITY))
-            else -> d
-        }
-    }
-}
-
-/**
- * What a day of the strip says: done, partly, missed, done off plan, paused, ahead. Days before [since] (the plan's first,
- * epoch day) are never "missed".
- */
-fun dayState(d: DayItem, today: LocalDate, since: Long? = null): String {
-    val over = d.date.isBefore(today) && (since == null || d.date.toEpochDay() >= since)
-    return when {
-        d.paused -> if (d.offPlan.isNotEmpty()) "пауза, сделано вне плана" else "пауза"
-        d.planned.isNotEmpty() && d.planned.all { d.isDone(it) } -> if (d.offPlan.isNotEmpty()) "сделано, и ещё вне плана" else "сделано"
-        d.planned.any { d.isDone(it) } -> if (over) "сделано частично, остальное пропущено" else "сделано частично"
-        d.planned.isNotEmpty() && over -> "пропущено"
-        d.offPlan.isNotEmpty() -> "сделано вне плана"
-        d.planned.isNotEmpty() -> if (d.date.isBefore(today)) "до начала плана" else "впереди"
-        else -> "отдых"
-    }
 }
 
 @Composable

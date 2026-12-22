@@ -1,14 +1,9 @@
 package forma.app.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,9 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -55,10 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -72,29 +63,20 @@ import forma.app.ui.Screen
 import forma.app.ui.Texts
 import forma.app.ui.components.Banner
 import forma.app.ui.components.Chip
-import forma.app.ui.components.FCard
 import forma.app.ui.components.FitTitle
-import forma.app.ui.components.GhostButton
-import forma.app.ui.components.Hairline
 import forma.app.ui.components.NameValue
 import forma.app.ui.components.NumText
-import forma.app.ui.components.PrimaryButton
-import forma.app.ui.components.Ring
-import forma.app.ui.components.RoundIcon
 import forma.app.ui.components.Stepper
 import forma.app.ui.components.StepperGroup
 import forma.app.ui.components.StepperSlot
-import forma.app.ui.components.TopBar
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
-import forma.app.ui.theme.labelText
 import forma.app.ui.theme.titleText
 import forma.core.model.Catalog
 import forma.core.model.Equipment
 import forma.core.model.LoadKind
 import forma.core.strength.DoneSet
-import forma.core.strength.Plates
 import forma.core.strength.Progression
 import forma.core.text.Ru
 import androidx.compose.foundation.layout.offset
@@ -1166,7 +1148,3 @@ internal fun prescriptionRest(p: forma.core.strength.Prescription, timed: Boolea
 fun lastSetRule(p: forma.core.strength.Prescription): String =
     "${p.reps}\u00A0${Ru.plural(p.reps, "раз", "раза", "раз")} или больше. Стоп, когда можешь ещё\u00A0${p.topRir}." +
         if (p.topRir >= 2) " Побереги ноги, скоро тяжёлый бег." else ""
-
-/** An exercise's name inside a sentence: «подтягивания, жим в тренажёре». A name that starts with capitals («EZ-…») stays. */
-internal fun inSentence(name: String): String =
-    if (name.length > 1 && name[1].isLowerCase()) name.replaceFirstChar { it.lowercase() } else name

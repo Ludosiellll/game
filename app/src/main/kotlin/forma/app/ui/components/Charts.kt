@@ -1,7 +1,6 @@
 package forma.app.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -142,15 +141,6 @@ fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier.
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawPath(path, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-/** Circular progress, 0..1. */
-@Composable
-fun Ring(progress: Float, color: Color, modifier: Modifier = Modifier, track: Color = F.c.line, stroke: Dp = 6.dp, content: @Composable () -> Unit = {}) {
-    Box(modifier, contentAlignment = androidx.compose.ui.Alignment.Center) {
-        Canvas(Modifier.matchParentSize()) { ring(progress, color, track, stroke.toPx()) }
-        content()
     }
 }
 

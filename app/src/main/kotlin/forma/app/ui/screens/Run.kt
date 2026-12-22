@@ -5,35 +5,21 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,23 +31,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -83,19 +59,15 @@ import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
 import forma.app.ui.components.PrimaryButton
-import forma.app.ui.components.RoundIcon
 import forma.app.ui.components.Section
 import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.StatTile
 import forma.app.ui.components.Stepper
 import forma.app.ui.components.TopBar
 import forma.app.ui.components.runLine
-import forma.app.ui.components.NumText
 import forma.app.ui.theme.F
-import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
 import forma.app.ui.theme.titleText
-import forma.app.ui.theme.labelText
 import forma.core.plan.SessionKind
 import forma.core.run.Lap
 import forma.core.run.RunTracker
@@ -104,7 +76,6 @@ import forma.core.run.RunWorkout
 import forma.core.run.SegmentKind
 import forma.core.run.Track
 import forma.core.text.Ru
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -299,7 +270,7 @@ private fun RunSetupBody(workout: RunWorkout, ready: Boolean, where: (@Composabl
             else forma.app.ui.RunHow.short(workout).takeIf { it.isNotEmpty() }?.let { Text(it, style = T.body(17.sp, FontWeight.SemiBold)) }
             Text(forma.app.ui.RunHow.effort(workout), style = T.secondary(15.sp))
         }
-        if (workout.note.isNotEmpty()) {
+        if (workout.note.isNotEmpty() && !workout.isOpenEnded) {
             forma.app.ui.components.Fold("Как бежать") { Text(workout.note, style = T.body(15.sp)) }
         }
         if (workout.isOpenEnded) {
@@ -523,7 +494,7 @@ internal fun groupSegments(w: RunWorkout): List<Triple<String, String, String?>>
 
 @Composable
 private fun ToggleRow(title: String, subtitle: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, style = T.body(15.sp, FontWeight.SemiBold))
             Text(subtitle, style = T.secondary(13.sp))
@@ -757,10 +728,10 @@ fun RunDoneScreen(workoutId: Long) {
                 if (lapM != null && result.distanceM == null) {
                     // A stadium without GPS: the laps tell the story.
                     val n = tracker.laps.size
-                    StatTile("Круги", "$n", Ru.plural(n, "круг", "круга", "кругов") + " нажато", F.c.endurance, Modifier.weight(1f))
+                    StatTile("Круги", "$n", Ru.plural(n, "круг", "круга", "кругов") + " нажато", F.c.text, Modifier.weight(1f))
                     StatTile("Отрезки", result.workPace?.let { Ru.lap(Track.lapSec(it, lapM)) } ?: "—", "средний круг", F.c.text, Modifier.weight(1f))
                 } else {
-                    StatTile("Дистанция", result.distanceM?.let { Ru.distance(it) } ?: "—", "", F.c.endurance, Modifier.weight(1f))
+                    StatTile("Дистанция", result.distanceM?.let { Ru.distance(it) } ?: "—", "", F.c.text, Modifier.weight(1f))
                     val repsCount = tracker.workout.reps
                     if (repsKind && repsCount > 0) {
                         // The reps' own pace: the whole session's, warm-up and rests in it, would read as a failed one.

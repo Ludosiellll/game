@@ -111,8 +111,12 @@ private val LineCentre = LineNode / 2
 fun Modifier.onLine(above: Color?, below: Color?, node: Dp = LineNode, rail: Dp = LineRail): Modifier = drawBehind {
     val x = node.toPx() / 2
     val half = size.height / 2
-    if (above != null) drawLine(above, Offset(x, 0f), Offset(x, half), rail.toPx())
-    if (below != null) drawLine(below, Offset(x, half), Offset(x, size.height), rail.toPx())
+    // Half a pixel over each end: rows of a fractional height left hairline gaps across the line.
+    if (above != null && above == below) drawLine(above, Offset(x, -0.5f), Offset(x, size.height + 0.5f), rail.toPx())
+    else {
+        if (above != null) drawLine(above, Offset(x, -0.5f), Offset(x, half), rail.toPx())
+        if (below != null) drawLine(below, Offset(x, half), Offset(x, size.height + 0.5f), rail.toPx())
+    }
 }
 
 /**
@@ -126,7 +130,10 @@ fun NameValue(modifier: Modifier = Modifier, gap: Dp = 10.dp, whole: Boolean = f
         val max = c.maxWidth
         val nameNeeds = n.maxOfOrNull { if (whole) it.maxIntrinsicWidth(Constraints.Infinity) else it.minIntrinsicWidth(Constraints.Infinity) } ?: 0
         val valueNeeds = v.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0
-        val beside = v.isEmpty() || nameNeeds + g + valueNeeds <= max
+        // Beside each other also only while that is no taller than one under the other: «Жим вверх / в / тренажёре» was not.
+        fun tall(l: List<androidx.compose.ui.layout.Measurable>, w: Int) = l.maxOfOrNull { it.minIntrinsicHeight(w) } ?: 0
+        val beside = v.isEmpty() || nameNeeds + g + valueNeeds <= max &&
+            tall(n, max - g - valueNeeds) <= tall(n, max) + tall(v, max)
         val vp = v.map { it.measure(Constraints(maxWidth = max)) }
         val vw = vp.maxOfOrNull { it.width } ?: 0
         val np = n.map { it.measure(Constraints(maxWidth = if (beside && vw > 0) max - g - vw else max)) }
@@ -177,8 +184,8 @@ fun Stop(
     Row(
         m.drawBehind {
             val c = Offset(LineCentre.toPx(), size.height / 2)
-            if (above != null) drawLine(above, Offset(c.x, 0f), c, rail.toPx())
-            if (below != null) drawLine(below, c, Offset(c.x, size.height), rail.toPx())
+            if (above != null) drawLine(above, Offset(c.x, -0.5f), c, rail.toPx())
+            if (below != null) drawLine(below, c, Offset(c.x, size.height + 0.5f), rail.toPx())
             if (ticked) drawCircle(mark, node.toPx() / 2, c)
             else {
                 drawCircle(hole, node.toPx() / 2 - 1, c)

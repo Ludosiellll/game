@@ -3,7 +3,6 @@ package forma.app.ui
 import forma.app.ui.screens.prescriptionShort
 import forma.app.ui.screens.setsLine
 import forma.core.model.Catalog
-import forma.core.strength.Prescription
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

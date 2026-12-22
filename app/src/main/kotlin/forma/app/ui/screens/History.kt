@@ -36,19 +36,17 @@ import forma.app.ui.LocalNav
 import forma.app.ui.LocalRepo
 import forma.app.ui.Screen
 import forma.app.ui.Texts
+import forma.app.ui.components.NameValue
 import forma.app.ui.components.FCard
 import forma.app.ui.components.GhostButton
 import forma.app.ui.components.Hairline
-import forma.app.ui.components.NumText
 import forma.app.ui.components.Section
-import forma.app.ui.components.SectionLabel
 import forma.app.ui.components.StatTile
 import forma.app.ui.components.TopBar
 import forma.app.ui.theme.F
 import forma.app.ui.theme.Ic
 import forma.app.ui.theme.T
 import forma.core.model.Catalog
-import forma.core.model.LoadKind
 import forma.core.text.Ru
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -111,22 +109,25 @@ private fun HistoryRow(program: forma.core.plan.Program?, w: forma.app.data.Work
         val lift = w.kind == Kind.LIFT
         val line = if (lift) forma.app.ui.components.gymLine(program, w.templateId) else forma.app.ui.components.runLine()
         forma.app.ui.components.LineBadge(if (lift) forma.app.ui.components.lineLetter(w.title) else null, line.fill, line.ink)
+        // Of a run its kind, and in the second row what it was of; its planned minutes stand at the right as they were run.
+        val parts = w.title.split(" · ", limit = 2)
+        val of = if (lift) fact?.first else parts.getOrNull(1)?.replace(PLANNED_MINUTES, "")?.takeIf { it.isNotBlank() }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(Ru.glue(if (lift) forma.app.ui.components.lineName(w.title) else w.title), style = T.body(16.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f).alignByBaseline())
-                Text("${(w.durationSec ?: 0) / 60}\u00A0мин", style = T.secondary(13.sp), modifier = Modifier.alignByBaseline())
-            }
-            if (fact != null || record) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                fact?.first?.let { Text(it, style = T.secondary(14.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).alignByBaseline()) }
-                fact?.second?.let { Text(it, style = T.body(14.sp, FontWeight.SemiBold), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline()) }
-                if (record) {
-                    if (fact?.first == null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                    Text("рекорд", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.accent), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+            NameValue(Modifier.fillMaxWidth(), name = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (lift) forma.app.ui.components.lineName(w.title) else parts[0], style = T.body(16.sp, FontWeight.SemiBold), modifier = Modifier.alignByBaseline())
+                    if (record) Text("рекорд", style = T.body(14.sp, FontWeight.SemiBold).copy(color = F.c.good), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
                 }
-            }
+            }) { Text("${(w.durationSec ?: 0) / 60}\u00A0мин", style = T.secondary(14.sp)) }
+            if (of != null || fact != null) NameValue(Modifier.fillMaxWidth(), whole = true, name = {
+                of?.let { Text(Ru.glue(it), style = T.secondary(14.sp)) }
+            }) { fact?.second?.let { Text(it, style = T.body(14.sp, FontWeight.SemiBold)) } }
         }
     }
 }
+
+/** «25 мин» or «25 мин + » at the start of an easy run's own words. */
+private val PLANNED_MINUTES = Regex("^\\d+[\u00A0 ]мин([\u00A0 ]\\+[\u00A0 ])?")
 
 /** «7 в зале, 7 пробежек»: a month's own count. */
 internal fun monthCount(items: List<forma.app.data.WorkoutEntity>): String {
