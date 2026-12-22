@@ -73,8 +73,9 @@ data class LinePaint(val fill: Color, val ink: Color, val onInk: Color = fill, p
     /** Words that may stand back, as far as they are still read at 4.5:1 on [fill]. */
     val soft: Color = listOf(0.78f, 0.86f, 0.94f).map { ink.copy(alpha = it) }.firstOrNull { contrast(it.compositeOver(fill), fill) >= 4.5f } ?: ink
     /** The ground of a control on the line: a shade of the line itself. */
-    val shade: Color get() = control ?: Color.Black.copy(alpha = if (pale) 0.08f else 0.2f)
-    private val pale: Boolean get() = ink.luminance() < 0.5f
+    val shade: Color = control ?: Color.Black.copy(alpha = if (ink.luminance() < 0.5f) 0.08f else 0.2f)
+        // Dark words on a fill of middle tone: a darker ground would take their contrast, a lighter one adds to it.
+        .takeIf { contrast(ink, it.compositeOver(fill)) >= 4.5f } ?: Color.White.copy(alpha = 0.16f)
 }
 
 /** How far apart two colours are to read one on the other, by WCAG. */

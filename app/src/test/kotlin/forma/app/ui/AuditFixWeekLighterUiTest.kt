@@ -31,11 +31,6 @@ import forma.core.model.Profile
 import forma.core.model.RunFocus
 import forma.core.model.RunGoal
 import forma.core.model.RunLevel
-import forma.core.plan.DayPlan
-import forma.core.plan.Focus
-import forma.core.plan.PlannedSession
-import forma.core.plan.SessionKind
-import forma.core.plan.WeekPlan
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

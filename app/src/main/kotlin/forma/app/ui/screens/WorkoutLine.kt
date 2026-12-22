@@ -94,7 +94,7 @@ fun WarmUpStops(
     val left = item.warmups.indices.any { it !in marks } && !skipped
     if (!left) {
         Stop(
-            if (skipped) "Разминка пропущена" else "Разминка сделана", null, mark = paint.fill, hole = paint.ink, above = above, below = paint.fill,
+            if (skipped) "Разминка пропущена" else "Разминка сделана", null, mark = paint.fill, hole = if (skipped) F.c.bg else paint.ink, above = above, below = paint.fill,
             text = F.c.text2, ticked = !skipped, small = true, minHeight = 44.dp, onClick = onBack, onClickLabel = "Вернуть разминку",
         )
         return
